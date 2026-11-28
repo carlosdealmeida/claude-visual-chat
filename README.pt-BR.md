@@ -26,8 +26,9 @@ mensagem, um sim ou não a um pedido de permissão, uma troca de modo, de modelo
   app sobe o `claude` e leva as linhas de um lado para o outro.
 
 Feita para `netstandard2.0` com o Avalonia 11.0.10. As únicas dependências são `Avalonia` 11.0.10,
-`Markdown.Avalonia.Tight` 11.0.3, `SkiaSharp` 2.88.7 (para reduzir e decodificar as imagens anexadas) e
-`System.Text.Json` 8.0.5.
+`Markdown.Avalonia.Tight` 11.0.3, `SkiaSharp` 2.88.7 (para reduzir e decodificar as imagens anexadas),
+`System.Text.Json` 8.0.5 e `ClaudeCliProtocol` 0.2.0 (o protocolo: veja
+[A biblioteca do protocolo](#a-biblioteca-do-protocolo)).
 
 ## Instalação
 
@@ -144,6 +145,30 @@ conversation.MessageSubmitted += (_, e) =>
 
 A mensagem sai da lista, o "trabalhando" some quando nada mais o mantém, e o texto volta à caixa de resposta se ela
 estiver vazia (o `SubmitUndone` leva o texto, para quem quiser pô-lo em outro lugar).
+
+## A biblioteca do protocolo
+
+Desde a 0.12.0 o protocolo não está neste pacote. Os eventos, os blocos de conteúdo, os dois leitores
+(`StreamJsonParser` e `TranscriptParser`) e os tipos que a conversa entrega (`SlashCommand`, `ModelOption`,
+`ContextUsage`, `UsageLimits`, `PermissionDecision`…) são os do
+[ClaudeCliProtocol](https://github.com/carlosdealmeida/claude-cli-protocol), do qual este pacote depende e que o NuGet
+traz junto. O namespace deles é `ClaudeCliProtocol`:
+
+```csharp
+using ClaudeCliProtocol;           // os eventos, os leitores, SlashCommand, ModelOption, PermissionDecision…
+using ClaudeVisualChat;            // a conversa e os itens dela
+using ClaudeVisualChat.Protocol;   // StdinMessages
+```
+
+Essa biblioteca também sobe o claude e fala com ele, então um app não precisa escrever essa parte: o
+`ProcessTransport` dela sobe o `claude -p` na máquina, e a `ClaudeSession` lê os eventos e manda os comandos. Para um
+app assim, os dois eventos da conversa que levam mais do que um valor entregam o comando deles:
+`MessageSubmittedEventArgs.ToCommand()` e `PermissionAnsweredEventArgs.ToCommand()`. O `StdinMessages` continua, para o
+app que escreve as linhas ele mesmo, como faz o [Início rápido](#início-rápido); ele escreve as mesmas linhas de antes.
+
+Vindo da 0.11: `using ClaudeVisualChat.Protocol;` vira `using ClaudeCliProtocol;` em cada arquivo que usa os eventos
+ou os leitores, `ChatCommand` é `SlashCommand` e `ChatModel` é `ModelOption`. O [changelog](CHANGELOG.md) tem a lista
+inteira.
 
 ## Anexos
 
@@ -290,7 +315,7 @@ comandos são os que o claude lista na resposta do `initialize` (o pedido de con
 rápido): passe essa resposta ao `AppendLine` ou defina-os você mesmo.
 
 ```csharp
-conversation.Commands = new[] { new ChatCommand("review", "Revisar um pull request", "<pr>") };
+conversation.Commands = new[] { new SlashCommand("review", "Revisar um pull request", "<pr>") };
 ```
 
 Um comando que não é local vai ao claude como o texto de uma mensagem, como qualquer outro. Os que a própria conversa
@@ -352,9 +377,9 @@ deslizante com os níveis de effort que o modelo escolhido aceita. Os modelos v�
 ```csharp
 conversation.AvailableModels = new[]
 {
-    new ChatModel("opus", "claude-opus-5-5", "Opus 5.5", "Para trabalho complexo e o dia a dia",
+    new ModelOption("opus", "claude-opus-5-5", "Opus 5.5", "Para trabalho complexo e o dia a dia",
         new[] { "low", "medium", "high", "xhigh", "max" }),
-    new ChatModel("haiku", "claude-haiku-4-5-20251001", "Haiku 4.5", "O mais rápido para respostas curtas",
+    new ModelOption("haiku", "claude-haiku-4-5-20251001", "Haiku 4.5", "O mais rápido para respostas curtas",
         Array.Empty<string>()), // não aceita effort
 };
 ```
@@ -682,7 +707,7 @@ app pode querer saber:
   (overloaded)" (`AdvisorResultItem.Outcome`, um `AdvisorOutcome`, e `ErrorCode`). O veredito só abre para o que o
   advisor disse, em Markdown, quando isso veio legível (`CanExpand`); um veredito ocultado, o caso comum, não tem nada a
   abrir, e um indisponível nunca abre. O texto do advisor não faz parte da resposta copiada, e no modo foco as duas
-  linhas são passos da dobra delas. Os blocos são `Protocol.AdvisorUseBlock` e `Protocol.AdvisorResultBlock`; um app com
+  linhas são passos da dobra delas. Os blocos são `ClaudeCliProtocol.AdvisorUseBlock` e `ClaudeCliProtocol.AdvisorResultBlock`; um app com
   modelos próprios também precisa de modelos para os dois itens.
 - **Quem mandou um `ExternalMessageItem`** vem do `origin` da linha: quando há um, a mensagem só vira cartão se esse
   `origin` for o remetente que a mensagem diz (senão, `human` por exemplo, continua texto do usuário); sem nenhum, o
@@ -705,10 +730,10 @@ app pode querer saber:
   o `ChatConversation.AutoModeNoticeSeen` entre as sessões e devolva-o; o "Saiba mais" só aparece onde o seu app trata o
   `LinkRequested`.
 - **A faixa "Modelo trocado para {modelo}"** aparece acima da caixa de resposta quando as salvaguardas do claude trocam de
-  modelo (`system/model_refusal_fallback`, o evento `Protocol.ModelRefusalFallback`), com "Por quê?" e "Ocultar". Ela é o
+  modelo (`system/model_refusal_fallback`, o evento `ClaudeCliProtocol.ModelRefusalFallback`), com "Por quê?" e "Ocultar". Ela é o
   `ChatConversation.LastModelFallback`, e o `DismissModelFallback()` a fecha. Um histórico lido de volta nunca a mostra, e
   ela dá lugar ao aviso do navegador e a um erro do Remote Control.
-- **O aviso de mensagem retida de outra sessão** (`system/peer_message_hold`, o evento `Protocol.PeerMessageHold`,
+- **O aviso de mensagem retida de outra sessão** (`system/peer_message_hold`, o evento `ClaudeCliProtocol.PeerMessageHold`,
   mostrado como um `PeerHoldItem`) diz na linha do tempo que o claude retém uma mensagem de outra sessão para você
   revisar, que ainda a retém, que a liberou ou que a descartou, com a causa e, no descarte, o motivo. Depois de um aviso
   que o arquivo de settings de usuário pode mudar, "Abrir o arquivo de settings de usuário" levanta
@@ -718,7 +743,7 @@ app pode querer saber:
   `initialize` do claude traz um `auth_conflict` (as origens das duas credenciais, nunca os valores): qual delas ele pode
   não usar, e para manter uma e remover a outra. **O seu app precisa repassar a resposta do `initialize`** (a resposta de
   controle, pelo `AppendLine`) para o aviso aparecer; sem ela nada aparece. É o `ChatConversation.AuthConflict`
-  (o `Protocol.AuthConflictReported` o traz, nulo quando uma resposta não tem); o ✕ o fecha para aquele par de origens
+  (o `ClaudeCliProtocol.AuthConflictReported` o traz, nulo quando uma resposta não tem); o ✕ o fecha para aquele par de origens
   (`DismissAuthConflict()`), e o `DismissedAuthConflictKey` guarda o par para o seu app manter entre execuções e
   repor. O aviso do navegador, um erro do Remote Control ou a faixa "Modelo trocado" tomam o lugar dele enquanto aparecem.
 - **O raio do modo rápido** fica na borda de cima da caixa de resposta enquanto a caixa tem o teclado e o

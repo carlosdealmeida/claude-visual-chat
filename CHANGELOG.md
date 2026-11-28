@@ -3,6 +3,37 @@
 All notable changes to this project are written here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.12.0] - Unreleased
+
+### Changed
+
+- **The protocol comes from the [ClaudeCliProtocol](https://github.com/carlosdealmeida/claude-cli-protocol) package**
+  (0.2.0), which this package now depends on. The events, the content blocks, the two readers and the catalog types
+  were written here and are that library's now, with nothing else changed in them; what the view draws and what
+  `StdinMessages` writes are the same. An app that names those types changes this:
+
+  | In 0.11 | In 0.12 |
+  |---|---|
+  | `using ClaudeVisualChat.Protocol;` for the events, the content blocks, `StreamJsonParser`, `TranscriptParser`, `AnsiText`, `AttachedFileLine` | `using ClaudeCliProtocol;` |
+  | `ChatCommand` | `SlashCommand` |
+  | `ChatModel` | `ModelOption` |
+  | `ClaudeVisualChat.PermissionDecision`, `ClaudeVisualChat.AdvisorOutcome` | the same names, in `ClaudeCliProtocol` |
+  | `ContextUsage`, `ContextCategory`, `ContextFile`, `ContextAgent`, `UsageLimits`, `UsageWindow`, `AccountInfo`, `AuthConflict`, in `ClaudeVisualChat` | the same names, in `ClaudeCliProtocol` |
+  | `ClaudeVisualChat.Protocol.StdinMessages` | no change |
+
+  The members of `ChatConversation` keep their names (`Commands`, `AvailableModels`, `ContextUsage`, `UsageLimits`…);
+  only the types they hold moved.
+- `StdinMessages` writes its lines through the library's `StdinWriter`. The lines are the same, byte for byte.
+- The recorder of the test recordings (`tools/gravar.py`) left this repository: the one of ClaudeCliProtocol is the
+  one that records every week. The recordings of `tests/fixtures` stay.
+
+### Added
+
+- `MessageSubmittedEventArgs.ToCommand()` and `PermissionAnsweredEventArgs.ToCommand()` give the command of the
+  protocol library (`SendUserMessage`, `AnswerPermission`), for an app that talks to the claude through that library's
+  `ClaudeSession` and `ProcessTransport`, or a transport of its own, and does not write the lines itself. The answer to
+  a permission request carries no tool input: whoever writes the claude's stdin takes it from the request it read.
+
 ## [0.11.2] - 2026-11-29
 
 ### Fixed
