@@ -13,11 +13,11 @@ namespace ClaudeVisualChat.Protocol
     /// The lines are written by <see cref="Lib.StdinWriter"/>, of the ClaudeCliProtocol package. A host that talks to the
     /// claude through a <see cref="Lib.ClaudeSession"/> sends commands instead of these lines
     /// (<see cref="MessageSubmittedEventArgs.ToCommand"/>, <see cref="PermissionAnsweredEventArgs.ToCommand"/>,
-    /// <see cref="Lib.SetModel"/>…), and the session makes the request ids. Two events are the exception:
+    /// <see cref="Lib.SetModel"/>…), and the session makes the request ids.
     /// <see cref="ChatConversation.TaskOutputRequested"/> and <see cref="ChatConversation.TaskStopRequested"/> need the id of
-    /// the request inside their handler, and a session does not tell the id it makes. For those two, the host gives the
-    /// command (<see cref="Lib.GetTaskOutput"/>, <see cref="Lib.StopTask"/>) a <see cref="Lib.ControlCommand.RequestId"/> of
-    /// its own and sends it to the transport itself; the answer comes through the session like any other.
+    /// the request inside their handler: the session's <c>SendAsync(command, out var requestId)</c>, with a
+    /// <see cref="Lib.GetTaskOutput"/> or a <see cref="Lib.StopTask"/>, tells the id as soon as the call returns, and
+    /// the answer comes through the session like any other.
     /// </remarks>
     public static class StdinMessages
     {

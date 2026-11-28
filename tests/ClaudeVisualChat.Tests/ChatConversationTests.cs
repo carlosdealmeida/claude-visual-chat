@@ -2373,6 +2373,75 @@ public class ChatConversationTests
         Assert.Equal(ended, asked);
     }
 
+    /// <summary>A transport that keeps the commands a session sends and gives no line.</summary>
+    private sealed class SentCommands : IClaudeTransport
+    {
+        public List<ClaudeCommand> Sent { get; } = new();
+
+#pragma warning disable CS0067 // never raised: this transport stays open
+        public event EventHandler<TransportState>? StateChanged;
+#pragma warning restore CS0067
+
+        public Task<string?> ReceiveLineAsync(System.Threading.CancellationToken ct) => Task.FromResult<string?>(null);
+
+        public Task SendAsync(ClaudeCommand command, System.Threading.CancellationToken ct)
+        {
+            Sent.Add(command);
+            return Task.CompletedTask;
+        }
+
+        public ValueTask DisposeAsync() => default;
+    }
+
+    [Fact]
+    public async Task A_stop_sent_through_a_session_waits_for_the_answer_to_the_id_the_session_made()
+    {
+        var transport = new SentCommands();
+        await using var session = new ClaudeSession(transport);
+        var c = new ChatConversation();
+        c.Apply(WorkflowStarted("w1"));
+        c.Apply(Workflows("w1"));
+        var w1 = Assert.Single(c.BackgroundTasks);
+        c.TaskStopRequested += (_, e) =>
+        {
+            _ = session.SendAsync(new StopTask(e.TaskId), out var id); // a handler cannot wait for the send; the id is there already
+            e.RequestId = id;
+        };
+
+        Assert.True(c.RequestTaskStop(w1));
+
+        var sent = Assert.IsType<StopTask>(Assert.Single(transport.Sent));
+        Assert.Equal("w1", sent.TaskId);
+        Assert.True(w1.IsStopping);
+        c.AppendLine(StopRefused(sent.RequestId!)); // the claude answers the request the session sent
+        Assert.False(w1.IsStopping);
+        Assert.True(w1.StopFailed);
+    }
+
+    [Fact]
+    public async Task The_output_of_a_command_asked_through_a_session_comes_by_the_id_the_session_made()
+    {
+        var transport = new SentCommands();
+        await using var session = new ClaudeSession(transport);
+        var asked = new List<TaskOutputRequestedEventArgs>();
+        var c = new ChatConversation();
+        c.TaskOutputRequested += (_, e) =>
+        {
+            asked.Add(e);
+            _ = session.SendAsync(new GetTaskOutput(e.TaskId), out var id);
+            e.RequestId = id;
+        };
+        var call = RunningBash(c, "t1", "k1");
+
+        Assert.True(c.RequestTaskOutput(call));
+
+        var sent = Assert.IsType<GetTaskOutput>(Assert.Single(transport.Sent));
+        Assert.Equal("k1", sent.TaskId);
+        Assert.Equal(sent.RequestId, Assert.Single(asked).RequestId);
+        Answer(c, sent.RequestId!, "one\n", 4, false); // the claude answers the request the session sent
+        Assert.Equal("one\n", call.LiveOutput);
+    }
+
     [Fact]
     public void An_error_answer_fails_the_stop_and_a_success_ends_it()
     {

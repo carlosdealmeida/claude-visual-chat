@@ -1115,8 +1115,8 @@ public class PublicApiTests
         var exported = PublicTypes().Select(t => t.FullName).ToList();
         foreach (var hidden in new[] { "LiveAnnouncer", "AnnouncementFeed", "MessageContextLines" })
             Assert.DoesNotContain("ClaudeVisualChat.Controls." + hidden, exported);
-        Assert.Contains("ClaudeCliProtocol.ContextBlock", exported); // the protocol package's, public since its 0.2.0
-        Assert.DoesNotContain("ClaudeCliProtocol.ContextBlockReader", exported);
+        Assert.Contains("ClaudeCliProtocol.IdeContextBlock", exported); // the protocol package's, public since its 0.2.0
+        Assert.DoesNotContain("ClaudeCliProtocol.IdeContextBlockReader", exported);
 
         foreach (var name in new[]
         {

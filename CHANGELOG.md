@@ -33,8 +33,8 @@ All notable changes to this project are written here. The format follows
   protocol library (`SendUserMessage`, `AnswerPermission`), for an app that talks to the claude through that library's
   `ClaudeSession` and `ProcessTransport`, or a transport of its own, and does not write the lines itself. The answer to
   a permission request carries no tool input: whoever writes the claude's stdin takes it from the request it read.
-  `TaskOutputRequested` and `TaskStopRequested` still need the id of the request in their handler, which a
-  `ClaudeSession` does not tell: for those two, the app sends the command to the transport itself, with an id of its own.
+  `TaskOutputRequested` and `TaskStopRequested` need the id of the request inside their handler: the session's
+  `SendAsync(command, out var requestId)` tells the id it made as soon as the call returns.
 
 ## [0.11.2] - 2026-11-29
 

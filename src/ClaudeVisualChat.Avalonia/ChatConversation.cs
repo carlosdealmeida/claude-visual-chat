@@ -2256,7 +2256,7 @@ public sealed class ChatConversation : ChatObservableObject
     }
 
     /// <summary>The lines under a message for the blocks the IDE sent before its text, labelled in the language of the conversation.</summary>
-    private IReadOnlyList<MessageContext> ContextLines(IReadOnlyList<ContextBlock> blocks)
+    private IReadOnlyList<MessageContext> ContextLines(IReadOnlyList<IdeContextBlock> blocks)
     {
         if (blocks.Count == 0) return Array.Empty<MessageContext>();
         var lines = new List<MessageContext>(blocks.Count);
