@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using ClaudeCliProtocol;
 using ClaudeVisualChat.Imaging;
 
 namespace ClaudeVisualChat
@@ -66,6 +68,15 @@ namespace ClaudeVisualChat
             {
                 return Array.Empty<byte>();
             }
+        }
+
+        /// <summary>The images as the protocol library sends them: the media type and the base64 of each, in the same order.</summary>
+        internal static IReadOnlyList<ImageData> AsData(IReadOnlyList<ChatImage>? images)
+        {
+            if (images == null || images.Count == 0) return Array.Empty<ImageData>();
+            var data = new ImageData[images.Count];
+            for (var i = 0; i < data.Length; i++) data[i] = new ImageData(images[i].MediaType, images[i].Data);
+            return data;
         }
 
         private void Measure()

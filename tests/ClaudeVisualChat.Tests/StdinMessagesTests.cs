@@ -361,6 +361,48 @@ public class StdinMessagesTests
     }
 
     [Fact]
+    public void A_submitted_message_gives_its_command()
+    {
+        var c = new ChatConversation();
+        MessageSubmittedEventArgs? sent = null;
+        c.MessageSubmitted += (_, s) => sent = s;
+        c.AddFile("a.txt", System.Text.Encoding.UTF8.GetBytes("a"));
+        c.AddFile("b.txt", System.Text.Encoding.UTF8.GetBytes("b"));
+        c.Submit("read it");
+        sent!.Files[0].RemotePath = "/up/a.txt";                         // the second one has not landed: it is not named
+
+        var command = sent.ToCommand();
+
+        Assert.Equal("read it\n[attached file: /up/a.txt]", command.Text);
+        Assert.Equal(sent.Uuid, command.Uuid);
+        Assert.Empty(command.Images);
+        Assert.Empty(command.InlinePastes);
+        Assert.Equal(StdinMessages.UserMessage(sent), StdinWriter.Write(command));
+
+        // the images as data, in their order, and the long pastes
+        var png = new ChatImage("image/png", "QUJD");
+        var jpeg = new ChatImage("image/jpeg", "REVG");
+        var withImages = new MessageSubmittedEventArgs(Tricky, new[] { png, jpeg }) { InlinePastes = new[] { "AAA" } };
+        var second = withImages.ToCommand();
+        Assert.Equal(Tricky, second.Text);
+        Assert.Equal(new[] { new ImageData("image/png", "QUJD"), new ImageData("image/jpeg", "REVG") }, second.Images);
+        Assert.Equal(new[] { "AAA" }, second.InlinePastes);
+        Assert.Equal(StdinMessages.UserMessage(withImages), StdinWriter.Write(second));
+    }
+
+    [Fact]
+    public void A_permission_answer_gives_its_command_without_the_input()
+    {
+        var command = Answer(PermissionDecision.Deny, "not this file").ToCommand();
+
+        Assert.Equal(new AnswerPermission("req-7", PermissionDecision.Deny, "not this file"), command);
+        // the command names the request and the decision; the input stays with whoever read the request from the claude
+        Assert.Equal(new[] { "RequestId", "Decision", "Message" },
+            typeof(AnswerPermission).GetProperties().Where(p => p.Name != "EqualityContract").Select(p => p.Name).ToArray());
+        Assert.Equal(new AnswerPermission("req-7", PermissionDecision.AllowAlways, null), Answer(PermissionDecision.AllowAlways).ToCommand());
+    }
+
+    [Fact]
     public void The_other_control_requests_are_the_lines_they_always_were()
     {
         const string head = "{\"type\":\"control_request\",\"request_id\":\"r1\",\"request\":";

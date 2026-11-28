@@ -19,6 +19,13 @@ public sealed class PermissionAnsweredEventArgs : EventArgs
 
     /// <summary>What to tell Claude on a <see cref="PermissionDecision.Deny"/>.</summary>
     public string? Message { get; }
+
+    /// <summary>
+    /// The answer as a command of the protocol library, for a host that talks to the claude through a
+    /// <see cref="ClaudeSession"/> or a transport of its own. It names the request, the decision and the message; the
+    /// tool's input is not in it: whoever writes the claude's stdin takes it from the request it read itself.
+    /// </summary>
+    public AnswerPermission ToCommand() => new AnswerPermission(Request.RequestId, Decision, Message);
 }
 
 /// <summary>
@@ -73,6 +80,24 @@ public sealed class MessageSubmittedEventArgs : EventArgs
     {
         get => _inlinePastes;
         init => _inlinePastes = value ?? Array.Empty<string>();
+    }
+
+    /// <summary>
+    /// The message as a command of the protocol library, for a host that talks to the claude through a
+    /// <see cref="ClaudeSession"/> or a transport of its own: the text, followed by one <see cref="AttachedFileLine.Format"/>
+    /// line for each file that landed (<see cref="ChatFile.RemotePath"/>), the images as data, the <see cref="Uuid"/> and the
+    /// <see cref="InlinePastes"/>. Make it once the files have all landed.
+    /// </summary>
+    public SendUserMessage ToCommand()
+    {
+        var text = Text;
+        foreach (var file in Files)
+        {
+            if (string.IsNullOrEmpty(file.RemotePath)) continue;
+            var marker = AttachedFileLine.Format(file.RemotePath!);
+            text = text.Length == 0 ? marker : text + "\n" + marker;
+        }
+        return new SendUserMessage(text) { Images = ChatImage.AsData(Images), Uuid = Uuid, InlinePastes = InlinePastes };
     }
 
     /// <summary>The conversation that sent it; null for one made by hand.</summary>
