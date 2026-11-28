@@ -25,10 +25,6 @@ jobs:
         with:
           dotnet-version: 8.0.x
 
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.x"
-
       # the UI tests draw text with Skia and the system fonts
       - name: Install fonts
         if: runner.os == 'Linux'
@@ -41,6 +37,3 @@ jobs:
 
       - name: Test
         run: dotnet test -c Release --no-build
-
-      - name: Test the recorder
-        run: python -I tools/test_gravar.py

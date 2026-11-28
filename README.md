@@ -1035,33 +1035,17 @@ also sends the file (stopped at 42 %) with a message and opens the Agent map.
 
 ## Recording new sessions
 
-`tools/gravar.py` (Python 3, standard library only) records real `claude -p` sessions and cleans them up for the
-repository. The scenarios are in `tools/cenarios.json`.
+Since 0.12.0 the recorder lives in [claude-cli-protocol](https://github.com/carlosdealmeida/claude-cli-protocol), with
+the protocol itself: `tools/gravar.py` and the scenarios of `tools/cenarios.json` are there, and that repository records
+every scenario again each week. A new scenario is recorded there, and its two files, `<scenario>.stream.ndjson` and
+`<scenario>.transcript.jsonl`, are copied to `tests/fixtures` here. The recordings in this repository are the ones the
+tests of the view were written against: they stay as they are when that repository records again.
 
-```sh
-python -I tools/gravar.py edit      # one scenario
-python -I tools/gravar.py --todos   # all of them
-```
-
-Each scenario runs in a new temporary folder with the `haiku` model, `--setting-sources project` and
-`--strict-mcp-config`, so your own settings, MCP servers, skills and plugins stay out. It costs a few cents. The
-recorder then keeps only the fields the tests use, replaces the folder with `C:\demo\app` and your user name with
-`demo`, and writes `<scenario>.stream.ndjson` and `<scenario>.transcript.jsonl` to `tests/fixtures`.
 `FixturePrivacyTests` checks the files for user folders other than `demo`'s and, when you write them one per line in
 `tests/private-words.txt` (git ignores it), for your own words: your user name, company, clients. It checks those words
 only when the file exists. Read the files before you commit all the same. A recording with a compaction summary carries
 text the model writes from its whole context, and that context includes your own instructions to the claude: read the
-summary before you commit the recording. The recorder's own tests: `python -I tools/test_gravar.py`.
-
-A scenario can also set `modelo_cli`, the model it runs with (`haiku` when absent), and `argumentos`, extra arguments
-added at the end of the `claude` command line (the `advisor` scenario passes `["--advisor", "opus", "--max-turns", "3"]`
-and costs about 20 cents, as the advisor runs on opus). The step `{"parar_tarefa_apos_s": N}` waits up to 60 s for the
-first background task listed in `system/background_tasks_changed`, lets it run N seconds and stops it with a
-`stop_task` control request (id `stop-<step>`). Three expectations check those recordings: `advisor` (a
-`server_tool_use` block named `advisor` and an `advisor_tool_result` block), `tarefa:<task_type>` (a background task of
-that type, such as `local_workflow`, and after it an empty task list) and `tarefa_parada` (a successful answer to a
-`stop-` request and a `task_notification` with status `stopped`). Every `encrypted_content` field, at any depth, in the
-stream and in the history, is written as `redacted`: the advisor's result is an opaque blob.
+summary before you commit the recording.
 
 ## Building
 

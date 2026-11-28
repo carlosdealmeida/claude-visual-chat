@@ -1052,34 +1052,17 @@ arquivo (parado em 42 %) com uma mensagem e abre o mapa de agentes.
 
 ## Gravar sessões novas
 
-O `tools/gravar.py` (Python 3, só a biblioteca padrão) grava sessões reais do `claude -p` e as limpa para o
-repositório. Os cenários ficam em `tools/cenarios.json`.
+Desde a 0.12.0 o gravador mora no [claude-cli-protocol](https://github.com/carlosdealmeida/claude-cli-protocol), junto
+com o protocolo: o `tools/gravar.py` e os cenários do `tools/cenarios.json` estão lá, e aquele repositório grava todos
+os cenários de novo a cada semana. Um cenário novo é gravado lá, e os dois arquivos dele, `<cenário>.stream.ndjson` e
+`<cenário>.transcript.jsonl`, são copiados para `tests/fixtures` aqui. As gravações deste repositório são as que os
+testes da tela usaram quando foram escritos: elas ficam como estão quando aquele repositório grava de novo.
 
-```sh
-python -I tools/gravar.py edit      # um cenário
-python -I tools/gravar.py --todos   # todos
-```
-
-Cada cenário roda numa pasta temporária nova com o modelo `haiku`, `--setting-sources project` e
-`--strict-mcp-config`, para que as suas configurações, servidores MCP, skills e plugins fiquem de fora. Custa alguns
-centavos de dólar. Depois, o gravador guarda só os campos que os testes usam, troca a pasta por `C:\demo\app` e o seu
-nome de usuário por `demo`, e escreve `<cenário>.stream.ndjson` e `<cenário>.transcript.jsonl` em `tests/fixtures`. O
-`FixturePrivacyTests` procura nos arquivos pastas de usuário que não sejam a do `demo` e, quando você as escreve uma por
+O `FixturePrivacyTests` procura nos arquivos pastas de usuário que não sejam a do `demo` e, quando você as escreve uma por
 linha em `tests/private-words.txt` (que o git ignora), as suas próprias palavras: o seu nome de usuário, a empresa, os
 clientes. Essas palavras só são conferidas quando o arquivo existe. Mesmo assim, leia os arquivos antes do commit. Uma
 gravação com o resumo de uma compactação traz um texto que o modelo escreve a partir de todo o seu contexto, e esse
-contexto inclui as suas próprias instruções para o claude: leia o resumo antes de fazer o commit da gravação. Os testes do
-próprio gravador: `python -I tools/test_gravar.py`.
-
-Um cenário também pode definir `modelo_cli`, o modelo com que roda (`haiku` quando ausente), e `argumentos`, argumentos
-extras postos no fim da linha de comando do `claude` (o cenário `advisor` passa `["--advisor", "opus", "--max-turns",
-"3"]` e custa cerca de 20 centavos de dólar, porque o advisor roda no opus). O passo `{"parar_tarefa_apos_s": N}` espera
-até 60 s pela primeira tarefa em segundo plano listada em `system/background_tasks_changed`, deixa-a rodar N segundos e
-a para com o pedido de controle `stop_task` (id `stop-<passo>`). Três esperas conferem essas gravações: `advisor` (um
-bloco `server_tool_use` de nome `advisor` e um bloco `advisor_tool_result`), `tarefa:<task_type>` (uma tarefa em
-segundo plano desse tipo, como `local_workflow`, e depois dela uma lista de tarefas vazia) e `tarefa_parada` (uma
-resposta de sucesso a um pedido `stop-` e um `task_notification` com status `stopped`). Todo campo `encrypted_content`,
-em qualquer profundidade, no stream e no histórico, é gravado como `redacted`: o resultado do advisor é um bloco opaco.
+contexto inclui as suas próprias instruções para o claude: leia o resumo antes de fazer o commit da gravação.
 
 ## Compilar
 
