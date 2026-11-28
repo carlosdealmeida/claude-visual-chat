@@ -11,6 +11,12 @@ public class PublicApiTests
 {
     private static readonly Assembly Library = typeof(ChatConversation).Assembly;
 
+    /// <summary>The ClaudeCliProtocol package, which holds the events, the content blocks, the readers and the catalog types since 0.12.0.</summary>
+    private static readonly Assembly ProtocolLibrary = typeof(ClaudeCliProtocol.ClaudeEvent).Assembly;
+
+    /// <summary>The public types a host sees: the ones of this library and the ones of the protocol package it brings.</summary>
+    private static System.Type[] PublicTypes() => Library.GetExportedTypes().Concat(ProtocolLibrary.GetExportedTypes()).ToArray();
+
     [Fact]
     public void No_public_type_shares_its_name_with_an_avalonia_type()
     {
@@ -23,9 +29,51 @@ public class PublicApiTests
     }
 
     [Fact]
+    public void The_protocol_namespace_keeps_only_StdinMessages()
+    {
+        // the rest of ClaudeVisualChat.Protocol is ClaudeCliProtocol now (0.12.0)
+        Assert.Equal(new[] { "StdinMessages" },
+            Library.GetExportedTypes().Where(t => t.Namespace == "ClaudeVisualChat.Protocol").Select(t => t.Name).ToArray());
+        Assert.Null(Library.GetType("ClaudeVisualChat.Protocol.StreamJsonParser"));
+        Assert.Null(Library.GetType("ClaudeVisualChat.SlashCommand"));
+        Assert.Null(Library.GetType("ClaudeVisualChat.ChatCommand"));
+    }
+
+    [Fact]
+    public void No_public_type_shares_its_name_with_a_protocol_type()
+    {
+        // a host imports both namespaces: a name in both would be ambiguous in every file that uses it
+        var protocol = ProtocolLibrary.GetExportedTypes().Where(t => !t.IsNested).Select(t => t.Name).ToHashSet();
+        Assert.Empty(Library.GetExportedTypes().Where(t => !t.IsNested && protocol.Contains(t.Name)).Select(t => t.FullName));
+    }
+
+    [Fact]
+    public void No_protocol_type_shares_its_name_with_an_avalonia_type()
+    {
+        // the same, for the files of a host that import Avalonia and the protocol package
+        var avalonia = typeof(Avalonia.Controls.Control).Assembly.GetExportedTypes()
+            .Concat(typeof(Avalonia.AvaloniaObject).Assembly.GetExportedTypes())
+            .Select(t => t.Name)
+            .ToHashSet();
+        Assert.Empty(ProtocolLibrary.GetExportedTypes().Where(t => !t.IsNested && avalonia.Contains(t.Name)).Select(t => t.FullName));
+    }
+
+    [Fact]
+    public void The_library_depends_on_the_protocol_package()
+    {
+        Assert.Contains("ClaudeCliProtocol", Library.GetReferencedAssemblies().Select(a => a.Name));
+        // the conversation takes the package's events, not copies of them
+        Assert.Same(ProtocolLibrary, typeof(ChatConversation).GetMethod("Apply")!.GetParameters().Single().ParameterType.Assembly);
+        Assert.Same(ProtocolLibrary, typeof(PermissionAnsweredEventArgs).GetProperty("Decision")!.PropertyType.Assembly);
+        // and gives its commands
+        Assert.Equal(typeof(ClaudeCliProtocol.SendUserMessage), typeof(MessageSubmittedEventArgs).GetMethod("ToCommand")?.ReturnType);
+        Assert.Equal(typeof(ClaudeCliProtocol.AnswerPermission), typeof(PermissionAnsweredEventArgs).GetMethod("ToCommand")?.ReturnType);
+    }
+
+    [Fact]
     public void Public_names_are_the_ones_of_the_first_release()
     {
-        var names = Library.GetExportedTypes().Select(t => t.FullName).ToHashSet();
+        var names = PublicTypes().Select(t => t.FullName).ToHashSet();
 
         Assert.Contains("ClaudeCliProtocol.TextContentBlock", names);
         Assert.DoesNotContain("ClaudeCliProtocol.TextBlock", names); // Avalonia.Controls.TextBlock
@@ -76,7 +124,7 @@ public class PublicApiTests
     public void The_touch_api_exists()
     {
         // the touch layout (0.5.0)
-        var layout = Library.GetExportedTypes().SingleOrDefault(t => t.FullName == "ClaudeVisualChat.ChatLayout");
+        var layout = PublicTypes().SingleOrDefault(t => t.FullName == "ClaudeVisualChat.ChatLayout");
         Assert.NotNull(layout);
         Assert.True(layout!.IsEnum);
         Assert.Equal(new[] { "Desktop", "Touch" }, System.Enum.GetNames(layout));
@@ -131,7 +179,7 @@ public class PublicApiTests
             Assert.Equal(typeof(string), typeof(ChatStrings).GetProperty(text)?.PropertyType);
 
         // the speech to text a host offers to the reply box: the touch layout shows a microphone while it is available
-        var dictation = Library.GetExportedTypes().SingleOrDefault(t => t.FullName == "ClaudeVisualChat.IChatDictation");
+        var dictation = PublicTypes().SingleOrDefault(t => t.FullName == "ClaudeVisualChat.IChatDictation");
         Assert.NotNull(dictation);
         Assert.True(dictation!.IsInterface);
         Assert.Equal(typeof(bool), dictation.GetProperty("IsAvailable")?.PropertyType);
@@ -212,7 +260,7 @@ public class PublicApiTests
         {
             Assert.Equal(typeof(string), typeof(ChatStrings).GetProperty(text)?.PropertyType);
         }
-        var names = Library.GetExportedTypes().Select(t => t.FullName).ToHashSet();
+        var names = PublicTypes().Select(t => t.FullName).ToHashSet();
         Assert.DoesNotContain("ClaudeVisualChat.PlanReview", names);
         Assert.DoesNotContain("ClaudeVisualChat.PlanOutcome", names);
         Assert.Null(typeof(ChatConversation).GetMethod("ApprovePlan"));
@@ -229,7 +277,7 @@ public class PublicApiTests
         {
             Assert.Equal(typeof(string), typeof(ChatStrings).GetProperty(text)?.PropertyType);
         }
-        var names = Library.GetExportedTypes().Select(t => t.FullName).ToHashSet();
+        var names = PublicTypes().Select(t => t.FullName).ToHashSet();
         Assert.DoesNotContain("ClaudeVisualChat.Controls.PlanDocumentPanel", names);
         Assert.Null(typeof(ClaudeVisualChat.Controls.ClaudeChatView).GetMethod("ShowPlan"));
     }
@@ -323,7 +371,7 @@ public class PublicApiTests
         foreach (var text in new[] { "ShowMore", "ShowLess" })
             Assert.Equal(typeof(string), typeof(ChatStrings).GetProperty(text)?.PropertyType);
         // the fold and the prompt pinned at the top stay internal
-        var names = Library.GetExportedTypes().Select(t => t.FullName).ToHashSet();
+        var names = PublicTypes().Select(t => t.FullName).ToHashSet();
         Assert.DoesNotContain("ClaudeVisualChat.Controls.FoldedText", names);
         Assert.DoesNotContain("ClaudeVisualChat.Controls.StickyPrompt", names);
     }
@@ -349,7 +397,7 @@ public class PublicApiTests
             Assert.Equal(typeof(string), property?.PropertyType);
             Assert.Contains(property!.SetMethod!.ReturnParameter.GetRequiredCustomModifiers(), m => m.Name == "IsExternalInit"); // init only
         }
-        var names = Library.GetExportedTypes().Select(t => t.FullName).ToHashSet();
+        var names = PublicTypes().Select(t => t.FullName).ToHashSet();
         Assert.DoesNotContain("ClaudeVisualChat.Controls.DateSeparator", names);
     }
 
@@ -396,7 +444,7 @@ public class PublicApiTests
             Assert.Contains(strings!.SetMethod!.ReturnParameter.GetRequiredCustomModifiers(), m => m.Name == "IsExternalInit");
         }
         // the projection and its fold stay the library's own
-        var names = Library.GetExportedTypes().Select(t => t.FullName).ToHashSet();
+        var names = PublicTypes().Select(t => t.FullName).ToHashSet();
         Assert.DoesNotContain("ClaudeVisualChat.Controls.FocusProjection", names);
         Assert.DoesNotContain("ClaudeVisualChat.Controls.FocusFoldItem", names);
     }
@@ -434,7 +482,7 @@ public class PublicApiTests
         // what the conversation does with them stays internal (the bookmarks list is public, for the bookmarks panel: its own test)
         foreach (var member in new[] { "ToggleBookmark", "RequestLink", "CanOpenLinks", "CanActivatePaths", "ActivatePath", "CanSendFeedback", "RateAnswer" })
             Assert.Empty(conversation.GetMember(member));
-        var names = Library.GetExportedTypes().Select(t => t.FullName).ToHashSet();
+        var names = PublicTypes().Select(t => t.FullName).ToHashSet();
         Assert.DoesNotContain("ClaudeVisualChat.Controls.ResponseActions", names);
         Assert.DoesNotContain("ClaudeVisualChat.Controls.FeedbackDialog", names);
         foreach (var text in new[]
@@ -460,7 +508,7 @@ public class PublicApiTests
         {
             Assert.Equal(typeof(string), typeof(ChatStrings).GetProperty(text)?.PropertyType);
         }
-        var names = Library.GetExportedTypes().Select(t => t.FullName).ToHashSet();
+        var names = PublicTypes().Select(t => t.FullName).ToHashSet();
         Assert.DoesNotContain("ClaudeVisualChat.PlanComment", names);
         Assert.DoesNotContain("ClaudeVisualChat.Controls.PlanCommentBox", names);
         Assert.DoesNotContain("ClaudeVisualChat.Controls.PlanTextBlock", names);
@@ -492,12 +540,12 @@ public class PublicApiTests
     [Fact]
     public void The_bar_api_exists()
     {
-        var names = Library.GetExportedTypes().Select(t => t.FullName).ToHashSet();
+        var names = PublicTypes().Select(t => t.FullName).ToHashSet();
         foreach (var type in new[]
         {
-            "ClaudeVisualChat.ChatImage", "ClaudeVisualChat.AddImageResult", "ClaudeVisualChat.SlashCommand",
-            "ClaudeVisualChat.ModelOption", "ClaudeVisualChat.ContextUsage", "ClaudeVisualChat.ContextCategory",
-            "ClaudeVisualChat.UsageLimits", "ClaudeVisualChat.UsageWindow", "ClaudeVisualChat.ChatPanel",
+            "ClaudeVisualChat.ChatImage", "ClaudeVisualChat.AddImageResult", "ClaudeCliProtocol.SlashCommand",
+            "ClaudeCliProtocol.ModelOption", "ClaudeCliProtocol.ContextUsage", "ClaudeCliProtocol.ContextCategory",
+            "ClaudeCliProtocol.UsageLimits", "ClaudeCliProtocol.UsageWindow", "ClaudeVisualChat.ChatPanel",
             "ClaudeVisualChat.ChatBrowserStatus", "ClaudeVisualChat.ChatRemoteControlStatus",
             "ClaudeVisualChat.EffortRequestedEventArgs", "ClaudeVisualChat.CommandInvokedEventArgs",
             "ClaudeVisualChat.RemoteControlLinkRequestedEventArgs", "ClaudeVisualChat.CommandOutputItem",
@@ -539,6 +587,8 @@ public class PublicApiTests
             Assert.Contains(type, names);
         }
         Assert.DoesNotContain("ClaudeCliProtocol.TaskNotificationText", names);
+        Assert.DoesNotContain("ClaudeVisualChat.TaskNotificationText", names); // this library's own copy of it, and JsonHelpers too
+        Assert.DoesNotContain("ClaudeVisualChat.JsonHelpers", names);
         foreach (var member in new[] { "Agents", "RunningAgents", "ShowAgents" })
             Assert.True(conversation.GetMember(member).Length > 0, "ChatConversation." + member);
         Assert.True(System.Enum.IsDefined(typeof(ChatPanel), "Agents"));
@@ -613,7 +663,7 @@ public class PublicApiTests
     public void The_meta_line_and_the_copy_command_exist()
     {
         // the line the conversation says about its own commands (0.6.0): public, with a text that cannot be changed from outside
-        var meta = Library.GetExportedTypes().SingleOrDefault(t => t.FullName == "ClaudeVisualChat.MetaLineItem");
+        var meta = PublicTypes().SingleOrDefault(t => t.FullName == "ClaudeVisualChat.MetaLineItem");
         Assert.NotNull(meta);
         Assert.True(meta!.IsSealed);
         Assert.True(typeof(ChatItem).IsAssignableFrom(meta));
@@ -676,7 +726,7 @@ public class PublicApiTests
         Assert.NotNull(send.GetMethod("UserMessage", new[] { typeof(string), typeof(System.Collections.Generic.IReadOnlyList<ChatImage>) }));
 
         // what the claude says of it: command_lifecycle
-        var lifecycle = Library.GetExportedTypes().SingleOrDefault(t => t.FullName == "ClaudeCliProtocol.CommandLifecycle");
+        var lifecycle = PublicTypes().SingleOrDefault(t => t.FullName == "ClaudeCliProtocol.CommandLifecycle");
         Assert.NotNull(lifecycle);
         Assert.True(typeof(ClaudeCliProtocol.ClaudeEvent).IsAssignableFrom(lifecycle));
         Assert.NotNull(lifecycle!.GetConstructor(new[] { typeof(string), typeof(string), typeof(bool) }));
@@ -686,7 +736,7 @@ public class PublicApiTests
 
         // the held notice is the conversation's business, and so is the list in the view
         Assert.Null(typeof(UserMessageItem).GetProperty("QueuedNotice"));
-        Assert.DoesNotContain("ClaudeVisualChat.Controls.QueuedMessageList", Library.GetExportedTypes().Select(t => t.FullName));
+        Assert.DoesNotContain("ClaudeVisualChat.Controls.QueuedMessageList", PublicTypes().Select(t => t.FullName));
         foreach (var name in new[] { "YouQueued", "MessageQueued", "RanAtOnce" })
         {
             var property = typeof(ChatStrings).GetProperty(name);
@@ -698,7 +748,7 @@ public class PublicApiTests
     [Fact]
     public void The_thinking_tokens_and_the_compaction_card_api()
     {
-        var names = Library.GetExportedTypes().Select(t => t.FullName).ToHashSet();
+        var names = PublicTypes().Select(t => t.FullName).ToHashSet();
         Assert.Contains("ClaudeVisualChat.CompactionItem", names);
         Assert.Contains("ClaudeCliProtocol.ThinkingTokens", names);
         Assert.True(typeof(CompactionItem).IsSealed && typeof(ChatItem).IsAssignableFrom(typeof(CompactionItem)));
@@ -749,7 +799,7 @@ public class PublicApiTests
     public void The_message_started_event_api()
     {
         var started = typeof(ClaudeCliProtocol.MessageStarted);
-        Assert.Contains("ClaudeCliProtocol.MessageStarted", Library.GetExportedTypes().Select(t => t.FullName));
+        Assert.Contains("ClaudeCliProtocol.MessageStarted", PublicTypes().Select(t => t.FullName));
         Assert.True(started.IsSealed && typeof(ClaudeCliProtocol.ClaudeEvent).IsAssignableFrom(started));
         Assert.NotNull(started.GetConstructor(new[] { typeof(string), typeof(string) }));
         Assert.Equal(typeof(string), started.GetProperty("MessageId")?.PropertyType);
@@ -763,7 +813,7 @@ public class PublicApiTests
         var conversation = typeof(ChatConversation);
         Assert.Equal(typeof(System.EventHandler<TaskOutputRequestedEventArgs>), conversation.GetEvent("TaskOutputRequested")?.EventHandlerType);
         var args = typeof(TaskOutputRequestedEventArgs);
-        Assert.Contains("ClaudeVisualChat.TaskOutputRequestedEventArgs", Library.GetExportedTypes().Select(t => t.FullName));
+        Assert.Contains("ClaudeVisualChat.TaskOutputRequestedEventArgs", PublicTypes().Select(t => t.FullName));
         Assert.True(args.IsSealed && typeof(System.EventArgs).IsAssignableFrom(args));
         Assert.NotNull(args.GetConstructor(new[] { typeof(string), typeof(string) }));
         foreach (var name in new[] { "TaskId", "ToolUseId" })
@@ -792,7 +842,7 @@ public class PublicApiTests
         // the asking and the text it keeps stay internal
         foreach (var member in new[] { "CanRequestTaskOutput", "RequestTaskOutput" })
             Assert.Empty(conversation.GetMember(member));
-        Assert.DoesNotContain("ClaudeVisualChat.LiveOutputText", Library.GetExportedTypes().Select(t => t.FullName));
+        Assert.DoesNotContain("ClaudeVisualChat.LiveOutputText", PublicTypes().Select(t => t.FullName));
 
         // the box under the command's card: its texts; the size it writes stays internal
         foreach (var text in new[] { "LiveOutputHeader", "LiveOutputLabel", "LiveOutputEnd" })
@@ -807,7 +857,7 @@ public class PublicApiTests
     [Fact]
     public void The_divider_and_the_informational_line_api()
     {
-        var names = Library.GetExportedTypes().Select(t => t.FullName).ToHashSet();
+        var names = PublicTypes().Select(t => t.FullName).ToHashSet();
         Assert.Contains("ClaudeVisualChat.DividerItem", names);
         Assert.Contains("ClaudeCliProtocol.Informational", names);
         Assert.True(typeof(DividerItem).IsSealed && typeof(ChatItem).IsAssignableFrom(typeof(DividerItem)));
@@ -856,7 +906,7 @@ public class PublicApiTests
         Assert.Contains(verbs!.SetMethod!.ReturnParameter.GetRequiredCustomModifiers(), m => m.Name == "IsExternalInit"); // init only
         foreach (var text in new[] { "CompactingLine", "CompactingAnnouncement", "StartupHooksLine", "WorkingAnnouncement", "Working" })
             Assert.Equal(typeof(string), typeof(ChatStrings).GetProperty(text)?.PropertyType);
-        Assert.DoesNotContain("ClaudeVisualChat.Controls.WorkingIndicator", Library.GetExportedTypes().Select(t => t.FullName)); // drawn by the view
+        Assert.DoesNotContain("ClaudeVisualChat.Controls.WorkingIndicator", PublicTypes().Select(t => t.FullName)); // drawn by the view
     }
 
     [Fact]
@@ -895,14 +945,14 @@ public class PublicApiTests
     [Fact]
     public void The_external_message_api()
     {
-        var names = Library.GetExportedTypes().Select(t => t.FullName).ToHashSet();
+        var names = PublicTypes().Select(t => t.FullName).ToHashSet();
         Assert.Contains("ClaudeVisualChat.ExternalMessageItem", names);
         Assert.Contains("ClaudeCliProtocol.MessageOrigin", names);
         Assert.True(typeof(ExternalMessageItem).IsSealed && typeof(ChatItem).IsAssignableFrom(typeof(ExternalMessageItem)));
         Assert.False(typeof(UserMessageItem).IsAssignableFrom(typeof(ExternalMessageItem)));   // it is no prompt
-        // the reader and the card are the library's own
-        Assert.DoesNotContain("ClaudeCliProtocol.TaggedMessage", names);
-        Assert.DoesNotContain("ClaudeCliProtocol.TaggedSection", names);
+        // the reader is the protocol package's, public there since it left this library (0.12.0); the card is this library's own
+        Assert.Contains("ClaudeCliProtocol.TaggedMessage", names);
+        Assert.Contains("ClaudeCliProtocol.TaggedSection", names);
         Assert.DoesNotContain("ClaudeVisualChat.Controls.ExternalMessageCard", names);
 
         foreach (var (name, kind) in new[]
@@ -964,8 +1014,8 @@ public class PublicApiTests
     public void The_context_and_account_api_of_the_modals_exists()
     {
         // "Context usage" and "Account & Usage" (0.6.0): the new figures are init-only properties, not new positional parameters
-        var names = Library.GetExportedTypes().Select(t => t.FullName).ToHashSet();
-        foreach (var type in new[] { "ClaudeVisualChat.ContextFile", "ClaudeVisualChat.ContextAgent", "ClaudeVisualChat.AccountInfo" })
+        var names = PublicTypes().Select(t => t.FullName).ToHashSet();
+        foreach (var type in new[] { "ClaudeCliProtocol.ContextFile", "ClaudeCliProtocol.ContextAgent", "ClaudeCliProtocol.AccountInfo" })
             Assert.Contains(type, names);
         foreach (var (owner, member, kind) in new[]
         {
@@ -1062,10 +1112,11 @@ public class PublicApiTests
             Assert.Equal(typeof(string), typeof(MessageContext).GetProperty(name)?.PropertyType);
         Assert.Null(typeof(MessageContext).GetProperty("IsExpanded", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance));
 
-        var exported = Library.GetExportedTypes().Select(t => t.FullName).ToList();
+        var exported = PublicTypes().Select(t => t.FullName).ToList();
         foreach (var hidden in new[] { "LiveAnnouncer", "AnnouncementFeed", "MessageContextLines" })
             Assert.DoesNotContain("ClaudeVisualChat.Controls." + hidden, exported);
-        Assert.DoesNotContain("ClaudeCliProtocol.ContextBlock", exported);
+        Assert.Contains("ClaudeCliProtocol.ContextBlock", exported); // the protocol package's, public since its 0.2.0
+        Assert.DoesNotContain("ClaudeCliProtocol.ContextBlockReader", exported);
 
         foreach (var name in new[]
         {
@@ -1103,8 +1154,8 @@ public class PublicApiTests
     [Fact]
     public void The_auth_conflict_api_exists()
     {
-        var names = Library.GetExportedTypes().Select(t => t.FullName).ToHashSet();
-        Assert.Contains("ClaudeVisualChat.AuthConflict", names);
+        var names = PublicTypes().Select(t => t.FullName).ToHashSet();
+        Assert.Contains("ClaudeCliProtocol.AuthConflict", names);
         Assert.Contains("ClaudeCliProtocol.AuthConflictReported", names);
         Assert.Equal(new[] { "TokenSource", "ApiKeySource" },
             typeof(AuthConflict).GetConstructors().Single().GetParameters().Select(p => p.Name).ToArray());
@@ -1130,7 +1181,7 @@ public class PublicApiTests
     [Fact]
     public void The_peer_hold_api()
     {
-        var names = Library.GetExportedTypes().Select(t => t.FullName).ToHashSet();
+        var names = PublicTypes().Select(t => t.FullName).ToHashSet();
         Assert.Contains("ClaudeVisualChat.PeerHoldItem", names);
         Assert.Contains("ClaudeCliProtocol.PeerMessageHold", names);
         Assert.True(typeof(PeerHoldItem).IsSealed && typeof(ChatItem).IsAssignableFrom(typeof(PeerHoldItem)));
@@ -1165,10 +1216,10 @@ public class PublicApiTests
     [Fact]
     public void The_advisor_api()
     {
-        var names = Library.GetExportedTypes().Select(t => t.FullName).ToHashSet();
+        var names = PublicTypes().Select(t => t.FullName).ToHashSet();
         foreach (var name in new[]
         {
-            "ClaudeVisualChat.AdvisorOutcome", "ClaudeVisualChat.AdvisorCallItem", "ClaudeVisualChat.AdvisorResultItem",
+            "ClaudeCliProtocol.AdvisorOutcome", "ClaudeVisualChat.AdvisorCallItem", "ClaudeVisualChat.AdvisorResultItem",
             "ClaudeCliProtocol.AdvisorUseBlock", "ClaudeCliProtocol.AdvisorResultBlock",
         })
             Assert.Contains(name, names);
@@ -1217,7 +1268,7 @@ public class PublicApiTests
     [Fact]
     public void The_ultrathink_api()
     {
-        var names = Library.GetExportedTypes().Select(t => t.FullName).ToHashSet();
+        var names = PublicTypes().Select(t => t.FullName).ToHashSet();
         Assert.Contains("ClaudeCliProtocol.PerTurnEffortChanged", names);
         var changed = typeof(ClaudeCliProtocol.PerTurnEffortChanged);
         Assert.True(changed.IsSealed && typeof(ClaudeCliProtocol.ClaudeEvent).IsAssignableFrom(changed));
@@ -1240,7 +1291,7 @@ public class PublicApiTests
     [Fact]
     public void The_background_tasks_api()
     {
-        var names = Library.GetExportedTypes().Select(t => t.FullName).ToHashSet();
+        var names = PublicTypes().Select(t => t.FullName).ToHashSet();
         foreach (var name in new[]
         {
             "ClaudeVisualChat.BackgroundTaskInfo", "ClaudeVisualChat.BackgroundTaskStatus",
@@ -1285,7 +1336,7 @@ public class PublicApiTests
         // a host event, its arguments and the line to send
         var conversation = typeof(ChatConversation);
         Assert.Equal(typeof(System.EventHandler<TaskStopRequestedEventArgs>), conversation.GetEvent("TaskStopRequested")?.EventHandlerType);
-        Assert.Contains("ClaudeVisualChat.TaskStopRequestedEventArgs", Library.GetExportedTypes().Select(t => t.FullName));
+        Assert.Contains("ClaudeVisualChat.TaskStopRequestedEventArgs", PublicTypes().Select(t => t.FullName));
         var args = typeof(TaskStopRequestedEventArgs);
         Assert.True(args.IsSealed && typeof(System.EventArgs).IsAssignableFrom(args));
         Assert.NotNull(args.GetConstructor(new[] { typeof(string) }));
