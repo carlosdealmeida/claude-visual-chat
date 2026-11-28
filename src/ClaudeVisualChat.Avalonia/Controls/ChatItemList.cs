@@ -2,6 +2,8 @@ using System;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
+using Avalonia.Layout;
+using Avalonia.VisualTree;
 
 namespace ClaudeVisualChat.Controls;
 
@@ -72,6 +74,28 @@ internal sealed class ChatItemList : ItemsControl
         // a kept row still has its old item, which the base would leave in place; the template gets the row to reuse from the presenter
         if (ReusesRows && container is ContentPresenter presenter) presenter.SetCurrentValue(ContentPresenter.ContentProperty, item);
         base.PrepareContainerForItemOverride(container, item, index);
+        if (ReusesRows) MeasureAgainDownToWhatChanged(container);
+    }
+
+    /// <summary>
+    /// A kept row given a new item still answers a measure with the old item's height: its texts took the new item and wait for a
+    /// measure, but the row and the controls between them and the row did not change, so their measure still holds. The panel measures
+    /// the row as soon as it hands it the item, and would place the rows above with the old height; the next pass, with the right
+    /// height, moves them, the scroll viewer moves the list to keep its anchor where it was, and the panel takes another kept row, and
+    /// so on: on a phone the list stalls and Avalonia gives up ("Infinite layout loop detected"). Every control between one that waits
+    /// for a measure and the container waits for one too, so the measure goes down to what the new item changed.
+    /// </summary>
+    private static void MeasureAgainDownToWhatChanged(Control container)
+    {
+        foreach (var visual in container.GetVisualDescendants())
+        {
+            if (visual is not Layoutable { IsMeasureValid: false }) continue;
+            for (var parent = visual.GetVisualParent(); parent != null; parent = parent.GetVisualParent())
+            {
+                if (parent is Layoutable layoutable) layoutable.InvalidateMeasure();
+                if (ReferenceEquals(parent, container)) break;
+            }
+        }
     }
 
     protected override void ContainerIndexChangedOverride(Control container, int oldIndex, int newIndex)

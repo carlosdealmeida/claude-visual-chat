@@ -3,6 +3,15 @@
 All notable changes to this project are written here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.11.2] - Unreleased
+
+### Fixed
+
+- Scrolling up a long conversation in the touch layout no longer stalls the list or ends the app with "Infinite layout
+  loop detected". A row kept for reuse answered the list's first measure with the height of the item it showed before,
+  so the rows above it were placed wrong, moved on the next pass, and the scroll viewer moved the list to keep its anchor
+  in place, again and again. A kept row now measures its new item at once.
+
 ## [0.11.1] - 2026-11-27
 
 ### Fixed
