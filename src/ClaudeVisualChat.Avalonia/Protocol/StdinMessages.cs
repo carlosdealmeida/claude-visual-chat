@@ -7,13 +7,17 @@ namespace ClaudeVisualChat.Protocol
     /// <summary>
     /// Builds the lines to write to the stdin of <c>claude -p --input-format stream-json</c>, from what the conversation
     /// tells in its events. Each one is a single JSON line without the trailing line feed. Text outside ASCII is escaped
-    /// (<c>ã</c>), so the line reads the same whatever encoding the host gives the process stdin.
+    /// (<c>\u00E3</c>), so the line reads the same whatever encoding the host gives the process stdin.
     /// </summary>
     /// <remarks>
     /// The lines are written by <see cref="Lib.StdinWriter"/>, of the ClaudeCliProtocol package. A host that talks to the
-    /// claude through a <see cref="Lib.ClaudeSession"/> does not need this class: it sends the commands
+    /// claude through a <see cref="Lib.ClaudeSession"/> sends commands instead of these lines
     /// (<see cref="MessageSubmittedEventArgs.ToCommand"/>, <see cref="PermissionAnsweredEventArgs.ToCommand"/>,
-    /// <see cref="Lib.SetModel"/>…), and the session makes the request ids.
+    /// <see cref="Lib.SetModel"/>…), and the session makes the request ids. Two events are the exception:
+    /// <see cref="ChatConversation.TaskOutputRequested"/> and <see cref="ChatConversation.TaskStopRequested"/> need the id of
+    /// the request inside their handler, and a session does not tell the id it makes. For those two, the host gives the
+    /// command (<see cref="Lib.GetTaskOutput"/>, <see cref="Lib.StopTask"/>) a <see cref="Lib.ControlCommand.RequestId"/> of
+    /// its own and sends it to the transport itself; the answer comes through the session like any other.
     /// </remarks>
     public static class StdinMessages
     {

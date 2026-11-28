@@ -163,6 +163,12 @@ For such an app, the two events of the conversation that carry more than a value
 `MessageSubmittedEventArgs.ToCommand()` and `PermissionAnsweredEventArgs.ToCommand()`. `StdinMessages` stays, for an
 app that writes the lines itself, as the [Quick start](#quick-start) does; it writes the same lines as before.
 
+Two events do not fit a `ClaudeSession` as it is: `TaskOutputRequested` and `TaskStopRequested` need the id of the
+request inside their handler (`e.RequestId`), and a session makes the ids of what it sends and does not tell them. For
+those two, give the command an id of your own and send it to the transport yourself
+(`transport.SendAsync(new StopTask(e.TaskId) { RequestId = e.RequestId = "req_" + ++ids })`); the answer comes through
+the session like any other.
+
 Coming from 0.11: `using ClaudeVisualChat.Protocol;` becomes `using ClaudeCliProtocol;` in each file that uses the
 events or the readers, `ChatCommand` is `SlashCommand` and `ChatModel` is `ModelOption`. The
 [changelog](CHANGELOG.md) has the whole list.

@@ -166,6 +166,12 @@ app assim, os dois eventos da conversa que levam mais do que um valor entregam o
 `MessageSubmittedEventArgs.ToCommand()` e `PermissionAnsweredEventArgs.ToCommand()`. O `StdinMessages` continua, para o
 app que escreve as linhas ele mesmo, como faz o [Início rápido](#início-rápido); ele escreve as mesmas linhas de antes.
 
+Dois eventos não cabem numa `ClaudeSession` como ela é: o `TaskOutputRequested` e o `TaskStopRequested` precisam do id
+do pedido dentro do handler (`e.RequestId`), e uma sessão cria os ids do que manda e não os diz. Para esses dois, dê ao
+comando um id seu e mande-o ao transporte você mesmo
+(`transport.SendAsync(new StopTask(e.TaskId) { RequestId = e.RequestId = "req_" + ++ids })`); a resposta chega pela
+sessão como qualquer outra.
+
 Vindo da 0.11: `using ClaudeVisualChat.Protocol;` vira `using ClaudeCliProtocol;` em cada arquivo que usa os eventos
 ou os leitores, `ChatCommand` é `SlashCommand` e `ChatModel` é `ModelOption`. O [changelog](CHANGELOG.md) tem a lista
 inteira.
