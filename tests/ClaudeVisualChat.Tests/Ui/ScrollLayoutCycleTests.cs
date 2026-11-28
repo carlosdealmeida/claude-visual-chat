@@ -4,7 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Layout;
 using Avalonia.VisualTree;
-using ClaudeVisualChat.Protocol;
+using ClaudeCliProtocol;
 using Xunit;
 
 namespace ClaudeVisualChat.Tests.Ui;

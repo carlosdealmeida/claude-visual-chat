@@ -6,7 +6,8 @@ using System.Linq;
 using System.Text.Json;
 using ClaudeVisualChat.Controls;
 using Xunit;
-using PermissionRequested = ClaudeVisualChat.Protocol.PermissionRequested;
+using ClaudeCliProtocol;
+using PermissionRequested = ClaudeCliProtocol.PermissionRequested;
 
 namespace ClaudeVisualChat.Tests;
 

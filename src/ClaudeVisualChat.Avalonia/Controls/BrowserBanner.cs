@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Shapes;
+using ClaudeCliProtocol;
 
 namespace ClaudeVisualChat.Controls;
 

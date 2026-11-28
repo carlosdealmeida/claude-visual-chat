@@ -1,10 +1,11 @@
 using System.Linq;
 using System.Text.Json;
 using Xunit;
-using PermissionCancelled = ClaudeVisualChat.Protocol.PermissionCancelled;
-using PermissionRequested = ClaudeVisualChat.Protocol.PermissionRequested;
-using AssistantBlock = ClaudeVisualChat.Protocol.AssistantBlock;
-using ToolUseBlock = ClaudeVisualChat.Protocol.ToolUseBlock;
+using ClaudeCliProtocol;
+using PermissionCancelled = ClaudeCliProtocol.PermissionCancelled;
+using PermissionRequested = ClaudeCliProtocol.PermissionRequested;
+using AssistantBlock = ClaudeCliProtocol.AssistantBlock;
+using ToolUseBlock = ClaudeCliProtocol.ToolUseBlock;
 
 namespace ClaudeVisualChat.Tests;
 

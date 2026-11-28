@@ -11,7 +11,7 @@ using Avalonia.Input;
 using Avalonia.LogicalTree;
 using Avalonia.VisualTree;
 using ClaudeVisualChat.Controls;
-using ClaudeVisualChat.Protocol;
+using ClaudeCliProtocol;
 using Xunit;
 
 namespace ClaudeVisualChat.Tests.Ui;
@@ -184,7 +184,7 @@ public class ImeTests
     [InlineData(Composing.PreeditInTheBox)]
     public void An_ime_key_in_the_palette_filter_runs_and_closes_nothing(Composing how)
     {
-        var c = new ChatConversation { Commands = new[] { new ChatCommand("hello", "Say hello", "") } };
+        var c = new ChatConversation { Commands = new[] { new SlashCommand("hello", "Say hello", "") } };
         var sent = new List<string>();
         var invoked = new List<string>();
         c.MessageSubmitted += (_, e) => sent.Add(e.Text);

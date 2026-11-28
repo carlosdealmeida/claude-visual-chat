@@ -10,7 +10,7 @@ using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using ClaudeVisualChat.Controls;
-using ClaudeVisualChat.Protocol;
+using ClaudeCliProtocol;
 using Xunit;
 
 namespace ClaudeVisualChat.Tests.Ui;
@@ -365,7 +365,7 @@ public class UsagePanelTests
         Assert.Equal(12, Block(files[1], "f.md").FontSize);
 
         // the model's name when the session offers it
-        c.Apply(new ModelsAvailable(new[] { new ChatModel("opus", "claude-opus-5-5", "Opus 5.5", "", new string[0]) }));
+        c.Apply(new ModelsAvailable(new[] { new ModelOption("opus", "claude-opus-5-5", "Opus 5.5", "", new string[0]) }));
         UiHelpers.Pump();
         Assert.Contains("Opus 5.5", UiHelpers.Texts(panel));
         ui.Window.Close();

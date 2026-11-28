@@ -1,19 +1,20 @@
 using System.Linq;
 using ClaudeVisualChat.Tests.Ui;
 using Xunit;
+using ClaudeCliProtocol;
 
 namespace ClaudeVisualChat.Tests;
 
 /// <summary>How the touch layout's model sheet groups the claude's models: the main ones, and the others.</summary>
 public class ModelGroupsTests
 {
-    private static ChatModel Model(string value, string resolved, string name) =>
-        new ChatModel(value, resolved, name, "", new string[0]);
+    private static ModelOption Model(string value, string resolved, string name) =>
+        new ModelOption(value, resolved, name, "", new string[0]);
 
     [Fact]
     public void Split_takes_the_first_of_each_family_and_drops_default()
     {
-        var all = new[] { new ChatModel("default", "claude-opus-5-5", "Default (recommended)", "", new string[0]) }
+        var all = new[] { new ModelOption("default", "claude-opus-5-5", "Default (recommended)", "", new string[0]) }
             .Concat(TouchSamples.Models).ToList();
         var (main, others) = ModelGroups.Split(all);
         Assert.Equal(new[] { "Opus 5.5", "Fable 5.1", "Sonnet 5.5", "Haiku 4.5" }, main.Select(m => m.DisplayName));
@@ -23,7 +24,7 @@ public class ModelGroupsTests
     [Fact]
     public void Split_puts_a_model_without_family_in_others()
     {
-        var (main, others) = ModelGroups.Split(new[] { new ChatModel("x", "mystery-1", "Mystery", "", new string[0]) });
+        var (main, others) = ModelGroups.Split(new[] { new ModelOption("x", "mystery-1", "Mystery", "", new string[0]) });
         Assert.Empty(main);
         Assert.Single(others);
     }
@@ -82,7 +83,7 @@ public class ModelGroupsTests
     [Fact]
     public void Nothing_to_split_gives_two_empty_groups()
     {
-        var (main, others) = ModelGroups.Split(new ChatModel[0]);
+        var (main, others) = ModelGroups.Split(new ModelOption[0]);
         Assert.Empty(main);
         Assert.Empty(others);
     }

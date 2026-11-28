@@ -5,7 +5,7 @@ using System.Diagnostics;
 using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
-using ClaudeVisualChat.Protocol;
+using ClaudeCliProtocol;
 using SkiaSharp;
 using Xunit;
 
@@ -2026,7 +2026,7 @@ public class ChatConversationTests
         var c = Play("commands");
         Assert.Contains(c.Commands, x => x.Name == "hello" && x.ArgumentHint == "name");
 
-        c.Apply(new CommandsAvailable(new[] { new ChatCommand("doctor", "", ""), new ChatCommand("hello", "", "name") }));
+        c.Apply(new CommandsAvailable(new[] { new SlashCommand("doctor", "", ""), new SlashCommand("hello", "", "name") }));
         c.Apply(new SessionStarted(null, null, null, null, null) { TerminalCommands = new[] { "doctor" } });
         Assert.Equal(new[] { "doctor" }, c.TerminalCommands);
 
@@ -2042,7 +2042,7 @@ public class ChatConversationTests
     public void Palette_keeps_the_claudes_entry_for_a_local_command_it_lists()
     {
         var c = new ChatConversation();
-        c.Commands = new[] { new ChatCommand("context", "Show current context usage", "") };
+        c.Commands = new[] { new SlashCommand("context", "Show current context usage", "") };
         Assert.Equal("Show current context usage", c.PaletteCommands.Single(x => x.Name == "context").Description);
     }
 
@@ -3849,7 +3849,7 @@ public class ChatConversationTests
         // the real line: origin peer with the task of the subagent, and isMeta
         var c = new ChatConversation();
         c.AppendLine(UserLineWith(
-            TaggedMessageTests.RealAgentMessage,
+            TaggedMessageSamples.RealAgentMessage,
             "{\"kind\":\"peer\",\"from\":\"a104223c975e455f4\",\"senderTaskId\":\"a104223c975e455f4\",\"name\":\"general-purpose\",\"body\":\"Task 6 question\"}",
             "\"isMeta\":true,"));
 

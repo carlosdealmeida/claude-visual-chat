@@ -11,6 +11,7 @@ using Avalonia.LogicalTree;
 using Avalonia.VisualTree;
 using ClaudeVisualChat.Controls;
 using Xunit;
+using ClaudeCliProtocol;
 
 namespace ClaudeVisualChat.Tests.Ui;
 
@@ -27,7 +28,7 @@ public class CommandPaletteTouchTests
         {
             Conversation = TouchSamples.Opus();
             // the commands are listed by name: 1 to 9, then letters, so that their order is the number's
-            Conversation.Commands = Enumerable.Range(1, 20).Select(i => new ChatCommand("cmd" + (i < 10 ? i.ToString() : ((char)('a' + i - 10)).ToString()), "Command number " + i, "")).ToArray();
+            Conversation.Commands = Enumerable.Range(1, 20).Select(i => new SlashCommand("cmd" + (i < 10 ? i.ToString() : ((char)('a' + i - 10)).ToString()), "Command number " + i, "")).ToArray();
             Conversation.MessageSubmitted += (_, e) => Sent.Add(e.Text);
             Conversation.CommandInvoked += (_, e) => Invoked.Add(e.Name);
             View = touch ? UiHelpers.TouchView(Conversation) : new ClaudeChatView { Conversation = Conversation };
@@ -173,7 +174,7 @@ public class CommandPaletteTouchTests
     public void Touch_the_palette_with_its_filter_field_and_a_command_of_the_conversation_run_on_the_tap_too()
     {
         var ui = new Opened(touch: true);
-        ui.Conversation.Commands = new[] { new ChatCommand("cmd2", "Command number 2", "") };   // a short list: every row in sight
+        ui.Conversation.Commands = new[] { new SlashCommand("cmd2", "Command number 2", "") };   // a short list: every row in sight
         ui.Composer.OpenCommands();                                      // the "Commands" row of the "+" sheet opens it with a filter field
         UiHelpers.Pump();
         UiHelpers.Type(ui.Window, "cmd2");                              // the slash commands come once something is typed in the field

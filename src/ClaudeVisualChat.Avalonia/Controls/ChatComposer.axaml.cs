@@ -17,6 +17,7 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Threading;
 using ClaudeVisualChat.Imaging;
+using ClaudeCliProtocol;
 
 namespace ClaudeVisualChat.Controls;
 
@@ -533,7 +534,7 @@ internal partial class ChatComposer : UserControl
     }
 
     /// <summary>
-    /// The hint of a command's arguments (<see cref="ChatCommand.ArgumentHint"/>) as a ghost after the text, while the box holds
+    /// The hint of a command's arguments (<see cref="SlashCommand.ArgumentHint"/>) as a ghost after the text, while the box holds
     /// exactly <c>/name </c> with one space at its end and the conversation has that command with a hint. The ghost is the text
     /// itself, clear, then the hint, so that it starts where the text ends and wraps with it.
     /// </summary>

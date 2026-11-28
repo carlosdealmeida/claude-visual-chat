@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Avalonia.Controls;
+using ClaudeCliProtocol;
 
 namespace ClaudeVisualChat.Controls;
 
@@ -49,7 +50,7 @@ internal sealed class ModelSheet : ChatSheet
     private void FillModels(Panel body, ChatConversation conversation, ChatStrings strings)
     {
         var current = conversation.CurrentModel;
-        var (main, others) = ModelGroups.Split(conversation.AvailableModels ?? Array.Empty<ChatModel>());
+        var (main, others) = ModelGroups.Split(conversation.AvailableModels ?? Array.Empty<ModelOption>());
         if (main.Count > 0)
         {
             var rows = new List<Control>();
@@ -84,7 +85,7 @@ internal sealed class ModelSheet : ChatSheet
         body.Children.Add(Group(rows));
     }
 
-    private void Pick(ChatConversation conversation, ChatModel model)
+    private void Pick(ChatConversation conversation, ModelOption model)
     {
         Close();
         conversation.SetModel(model.Value);

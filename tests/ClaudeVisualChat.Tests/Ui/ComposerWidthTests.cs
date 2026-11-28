@@ -6,7 +6,7 @@ using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.VisualTree;
 using ClaudeVisualChat.Controls;
-using ClaudeVisualChat.Protocol;
+using ClaudeCliProtocol;
 using Xunit;
 
 namespace ClaudeVisualChat.Tests.Ui;
@@ -27,8 +27,8 @@ public class ComposerWidthTests
         "\"subagent_type\":\"general-purpose\"}}]},\"parent_tool_use_id\":null,\"session_id\":\"s1\"}";
 
     /// <summary>A model with a long name, so that the chip is wide: "Opus 5.5 Extended Preview High".</summary>
-    private static readonly ChatModel LongModel =
-        new ChatModel("opus-preview", "claude-opus-5-5-preview", "Opus 5.5 Extended Preview", "", new[] { "low", "high" });
+    private static readonly ModelOption LongModel =
+        new ModelOption("opus-preview", "claude-opus-5-5-preview", "Opus 5.5 Extended Preview", "", new[] { "low", "high" });
 
     /// <summary>A longer name for the mode the box is in.</summary>
     private static readonly ChatStrings LongMode = ChatStrings.English with { ModeAcceptEdits = "Edit files automatically" };

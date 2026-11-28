@@ -10,12 +10,13 @@ using Avalonia.LogicalTree;
 using Avalonia.VisualTree;
 using ClaudeVisualChat.Controls;
 using Xunit;
-using ControlAcknowledged = ClaudeVisualChat.Protocol.ControlAcknowledged;
-using SessionStarted = ClaudeVisualChat.Protocol.SessionStarted;
-using StatusChanged = ClaudeVisualChat.Protocol.StatusChanged;
-using TextContentBlock = ClaudeVisualChat.Protocol.TextContentBlock;
-using TurnCompleted = ClaudeVisualChat.Protocol.TurnCompleted;
-using UserBlock = ClaudeVisualChat.Protocol.UserBlock;
+using ClaudeCliProtocol;
+using ControlAcknowledged = ClaudeCliProtocol.ControlAcknowledged;
+using SessionStarted = ClaudeCliProtocol.SessionStarted;
+using StatusChanged = ClaudeCliProtocol.StatusChanged;
+using TextContentBlock = ClaudeCliProtocol.TextContentBlock;
+using TurnCompleted = ClaudeCliProtocol.TurnCompleted;
+using UserBlock = ClaudeCliProtocol.UserBlock;
 
 namespace ClaudeVisualChat.Tests.Ui;
 
@@ -229,8 +230,8 @@ public class ComposerTests
         var ui = Open();
         ui.Conversation.AvailableModels = new[]
         {
-            new ChatModel("opus", "claude-opus-5-5", "Opus 5.5", "", new[] { "low", "high" }),
-            new ChatModel("sonnet", "claude-sonnet-5-5", "Sonnet 5.5", "", new[] { "low", "high" }),
+            new ModelOption("opus", "claude-opus-5-5", "Opus 5.5", "", new[] { "low", "high" }),
+            new ModelOption("sonnet", "claude-sonnet-5-5", "Sonnet 5.5", "", new[] { "low", "high" }),
         };
         ui.Conversation.Apply(new SessionStarted("s1", "sonnet", null, "default", "2.1.286"));
         UiHelpers.Pump();
@@ -560,7 +561,7 @@ public class ComposerTests
 
         // what happens in A no longer moves the request nor the reply box
         var prompt = UiHelpers.Prompt(ui.View);
-        a.Apply(new ClaudeVisualChat.Protocol.PermissionRequested("r1", "Bash", "Bash", null, "t1", J("{\"command\":\"ls\"}"), null));
+        a.Apply(new ClaudeCliProtocol.PermissionRequested("r1", "Bash", "Bash", null, "t1", J("{\"command\":\"ls\"}"), null));
         a.Apply(new StatusChanged(null, "plan"));
         a.Submit("busy now");
         UiHelpers.Pump();
@@ -1379,7 +1380,7 @@ public class ComposerTests
         UiHelpers.Press(ui.Window, Key.Enter);
         Assert.True(Notice(ui).IsEffectivelyVisible);
 
-        ui.Conversation.Apply(new ClaudeVisualChat.Protocol.PermissionRequested("r1", "Bash", "Bash", null, "t1", J("{\"command\":\"ls\"}"), null));
+        ui.Conversation.Apply(new ClaudeCliProtocol.PermissionRequested("r1", "Bash", "Bash", null, "t1", J("{\"command\":\"ls\"}"), null));
         UiHelpers.Pump();
         Assert.False(Notice(ui).IsVisible);                  // a request covers it, as it covers the banners
         ui.Conversation.AnswerPermission(ui.Conversation.CurrentPermission!, PermissionDecision.Allow);
@@ -1657,9 +1658,9 @@ public class ComposerTests
     {
         Commands = new[]
         {
-            new ChatCommand("review", "Review a pull request", "<pr>"),
-            new ChatCommand("hello", "Say hello", "[name]"),
-            new ChatCommand("help", "Show help", ""),
+            new SlashCommand("review", "Review a pull request", "<pr>"),
+            new SlashCommand("hello", "Say hello", "[name]"),
+            new SlashCommand("help", "Show help", ""),
         },
     };
 
@@ -1727,10 +1728,10 @@ public class ComposerTests
         Assert.False(ghost.IsVisible);
         Write("/review ");
         Assert.True(ghost.IsVisible);
-        conversation.Commands = new[] { new ChatCommand("review", "Review a pull request", "") };
+        conversation.Commands = new[] { new SlashCommand("review", "Review a pull request", "") };
         UiHelpers.Pump();
         Assert.False(ghost.IsVisible);
-        conversation.Commands = new[] { new ChatCommand("review", "Review a pull request", "<pull request>") };
+        conversation.Commands = new[] { new SlashCommand("review", "Review a pull request", "<pull request>") };
         UiHelpers.Pump();
         Assert.Equal("/review <pull request>", GhostText(ghost));
     }
@@ -1771,7 +1772,7 @@ public class ComposerTests
     {
         var c = new ChatConversation();
         Fast(c, "on");
-        c.Apply(new ClaudeVisualChat.Protocol.SettingsApplied(null, "high", true));
+        c.Apply(new ClaudeCliProtocol.SettingsApplied(null, "high", true));
         var ui = Open(c);
 
         Assert.False(Bolt(ui).IsEffectivelyVisible);                 // the box has no focus: no bolt

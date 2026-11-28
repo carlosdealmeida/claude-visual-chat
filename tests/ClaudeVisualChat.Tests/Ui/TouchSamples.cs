@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using ClaudeVisualChat.Protocol;
+using ClaudeCliProtocol;
 
 namespace ClaudeVisualChat.Tests.Ui;
 
@@ -13,16 +13,16 @@ internal static class TouchSamples
     /// The claude's list of tests/fixtures/effort.stream.ndjson, without its <c>default</c> entry, in its order: the five
     /// levels on the models that take an effort, its own (English) descriptions.
     /// </summary>
-    public static readonly IReadOnlyList<ChatModel> Models = new[]
+    public static readonly IReadOnlyList<ModelOption> Models = new[]
     {
-        new ChatModel("opus", "claude-opus-5-5", "Opus 5.5", "For complex work and everyday tasks", AllLevels),
-        new ChatModel("claude-fable-5-1", "claude-fable-5-1", "Fable 5.1", "For your toughest challenges", AllLevels),
-        new ChatModel("sonnet", "claude-sonnet-5-5", "Sonnet 5.5", "Most efficient for simpler tasks", AllLevels),
-        new ChatModel("haiku", "claude-haiku-4-5-20251001", "Haiku 4.5", "Fastest for quick answers", Array.Empty<string>()),
-        new ChatModel("claude-sonnet-5", "claude-sonnet-5", "Sonnet 5", "Efficient for routine tasks", AllLevels),
-        new ChatModel("claude-opus-5", "claude-opus-5", "Opus 5", "Best for everyday, complex tasks", AllLevels),
-        new ChatModel("claude-fable-5", "claude-fable-5", "Fable 5", "Most capable for your hardest and longest-running tasks", AllLevels),
-        new ChatModel("claude-opus-4-8", "claude-opus-4-8", "Opus 4.8", "Best for everyday, complex tasks", AllLevels),
+        new ModelOption("opus", "claude-opus-5-5", "Opus 5.5", "For complex work and everyday tasks", AllLevels),
+        new ModelOption("claude-fable-5-1", "claude-fable-5-1", "Fable 5.1", "For your toughest challenges", AllLevels),
+        new ModelOption("sonnet", "claude-sonnet-5-5", "Sonnet 5.5", "Most efficient for simpler tasks", AllLevels),
+        new ModelOption("haiku", "claude-haiku-4-5-20251001", "Haiku 4.5", "Fastest for quick answers", Array.Empty<string>()),
+        new ModelOption("claude-sonnet-5", "claude-sonnet-5", "Sonnet 5", "Efficient for routine tasks", AllLevels),
+        new ModelOption("claude-opus-5", "claude-opus-5", "Opus 5", "Best for everyday, complex tasks", AllLevels),
+        new ModelOption("claude-fable-5", "claude-fable-5", "Fable 5", "Most capable for your hardest and longest-running tasks", AllLevels),
+        new ModelOption("claude-opus-4-8", "claude-opus-4-8", "Opus 4.8", "Best for everyday, complex tasks", AllLevels),
     };
 
     /// <summary>The context of a long session: 150,600 of 1,000,000 tokens (15 %), and what the claude counts it from.</summary>

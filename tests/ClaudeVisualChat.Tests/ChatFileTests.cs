@@ -5,7 +5,7 @@ using System.Linq;
 using System.Text;
 using System.Text.Json;
 using System.Threading.Tasks;
-using ClaudeVisualChat.Protocol;
+using ClaudeCliProtocol;
 using Xunit;
 
 namespace ClaudeVisualChat.Tests;

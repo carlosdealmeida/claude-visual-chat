@@ -12,7 +12,7 @@ using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using ClaudeVisualChat.Controls;
-using ClaudeVisualChat.Protocol;
+using ClaudeCliProtocol;
 using Xunit;
 
 namespace ClaudeVisualChat.Tests.Ui;
@@ -419,7 +419,7 @@ public class ComposerTouchTests
     public void Touch_slash_typed_in_the_empty_box_opens_the_palette()
     {
         var c = TouchSamples.Opus();
-        c.Commands = new[] { new ChatCommand("compact", "Free up context", "") };
+        c.Commands = new[] { new SlashCommand("compact", "Free up context", "") };
         var view = UiHelpers.TouchView(c);
         var window = UiHelpers.ShowPhone(view);
         UiHelpers.Input(view).Focus();
@@ -620,7 +620,7 @@ public class ComposerTouchTests
         var c = TouchSamples.Opus();
         c.AvailableModels = new[]
         {
-            new ChatModel("long", "claude-long", "Sonnet 5.5 with an unusually long display name", "", new[] { "low", "xhigh" }),
+            new ModelOption("long", "claude-long", "Sonnet 5.5 with an unusually long display name", "", new[] { "low", "xhigh" }),
         };
         c.Apply(new SessionStarted(null, "long", null, null, null));
         c.Apply(new SettingsApplied(null, "xhigh", true));
@@ -759,7 +759,7 @@ public class ComposerTouchTests
     public void Touch_palette_rows_are_a_target_of_44_and_the_desktops_stay_as_they_were()
     {
         var c = TouchSamples.Opus();
-        c.Commands = new[] { new ChatCommand("compact", "Free up context", ""), new ChatCommand("review", "Review a change", "") };
+        c.Commands = new[] { new SlashCommand("compact", "Free up context", ""), new SlashCommand("review", "Review a change", "") };
         var view = UiHelpers.TouchView(c);
         var window = UiHelpers.ShowPhone(view);
         var composer = UiHelpers.Composer(view);

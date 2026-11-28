@@ -10,6 +10,7 @@ using Avalonia.Input;
 using Avalonia.VisualTree;
 using ClaudeVisualChat.Controls;
 using Xunit;
+using ClaudeCliProtocol;
 
 namespace ClaudeVisualChat.Tests.Ui;
 
@@ -339,9 +340,9 @@ public class ResponseActionsTests
         c.PermissionAnswered += (_, _) => answers++;
         using (var input = System.Text.Json.JsonDocument.Parse("{\"command\":\"ls\"}"))
         {
-            c.Apply(new ClaudeVisualChat.Protocol.AssistantBlock("m9", null,
-                new ClaudeVisualChat.Protocol.ToolUseBlock("t9", "Bash", input.RootElement.Clone())));
-            c.Apply(new ClaudeVisualChat.Protocol.PermissionRequested("r9", "Bash", "Bash", null, "t9", input.RootElement.Clone(), null));
+            c.Apply(new ClaudeCliProtocol.AssistantBlock("m9", null,
+                new ClaudeCliProtocol.ToolUseBlock("t9", "Bash", input.RootElement.Clone())));
+            c.Apply(new ClaudeCliProtocol.PermissionRequested("r9", "Bash", "Bash", null, "t9", input.RootElement.Clone(), null));
         }
         UiHelpers.Pump();
         Assert.True(c.IsBusy);

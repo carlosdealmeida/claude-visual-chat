@@ -12,11 +12,12 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using ClaudeVisualChat.Controls;
 using Xunit;
-using PermissionCancelled = ClaudeVisualChat.Protocol.PermissionCancelled;
-using PermissionRequested = ClaudeVisualChat.Protocol.PermissionRequested;
-using ToolResultBlock = ClaudeVisualChat.Protocol.ToolResultBlock;
-using TurnCompleted = ClaudeVisualChat.Protocol.TurnCompleted;
-using UserBlock = ClaudeVisualChat.Protocol.UserBlock;
+using ClaudeCliProtocol;
+using PermissionCancelled = ClaudeCliProtocol.PermissionCancelled;
+using PermissionRequested = ClaudeCliProtocol.PermissionRequested;
+using ToolResultBlock = ClaudeCliProtocol.ToolResultBlock;
+using TurnCompleted = ClaudeCliProtocol.TurnCompleted;
+using UserBlock = ClaudeCliProtocol.UserBlock;
 
 namespace ClaudeVisualChat.Tests.Ui;
 
@@ -516,7 +517,7 @@ public class PermissionPromptTests
         Assert.DoesNotContain(ui.Texts, t => t.EndsWith(" lines", System.StringComparison.Ordinal) && t.StartsWith("+", System.StringComparison.Ordinal));
 
         // the same edit in the list keeps the cut
-        c.Apply(new ClaudeVisualChat.Protocol.AssistantBlock("m1", null, new ClaudeVisualChat.Protocol.ToolUseBlock("t1", "Edit",
+        c.Apply(new ClaudeCliProtocol.AssistantBlock("m1", null, new ClaudeCliProtocol.ToolUseBlock("t1", "Edit",
             J(JsonSerializer.Serialize(new { file_path = "a.txt", old_string = oldText, new_string = newText })))));
         UiHelpers.Pump();
         var row = ui.View.GetVisualDescendants().OfType<ToolCallView>().Single();
@@ -547,7 +548,7 @@ public class PermissionPromptTests
         Assert.InRange(bottom, 0, scroller.Viewport.Height + 1); // its end is reachable on screen
 
         // in the list, the same line keeps the cut of Task 5
-        c.Apply(new ClaudeVisualChat.Protocol.AssistantBlock("m1", null, new ClaudeVisualChat.Protocol.ToolUseBlock("t1", "Edit", J(input))));
+        c.Apply(new ClaudeCliProtocol.AssistantBlock("m1", null, new ClaudeCliProtocol.ToolUseBlock("t1", "Edit", J(input))));
         UiHelpers.Pump();
         var row = ui.View.GetVisualDescendants().OfType<ToolCallView>().Single();
         var cut = row.GetVisualDescendants().OfType<TextBlock>().Single(t => TextOf(t).StartsWith("var x = \"aaa", System.StringComparison.Ordinal));
@@ -1198,7 +1199,7 @@ public class PermissionPromptTests
     [AvaloniaFact]
     public void The_skill_card_names_the_skill_its_description_and_arguments()
     {
-        var c = new ChatConversation { Commands = new[] { new ChatCommand("review", "Review a PR", "") } };
+        var c = new ChatConversation { Commands = new[] { new SlashCommand("review", "Review a PR", "") } };
         c.Apply(Request("r1", "Skill", "{\"skill\":\"review\",\"args\":\"12\"}"));
         c.Apply(Request("r2", "Skill", "{\"skill\":\"/unknown\"}"));
         var ui = Open(c);

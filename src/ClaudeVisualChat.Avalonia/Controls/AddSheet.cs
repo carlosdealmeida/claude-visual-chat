@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Avalonia.Controls;
+using ClaudeCliProtocol;
 
 namespace ClaudeVisualChat.Controls;
 

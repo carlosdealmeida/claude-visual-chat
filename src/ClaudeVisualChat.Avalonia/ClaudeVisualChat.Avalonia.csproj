@@ -39,6 +39,8 @@
 
   <ItemGroup>
     <PackageReference Include="Avalonia" Version="11.0.10" />
+    <!-- the stream-json protocol of claude -p: the events, the readers and the lines of the stdin -->
+    <PackageReference Include="ClaudeCliProtocol" Version="$(ClaudeCliProtocolVersion)" />
     <PackageReference Include="Markdown.Avalonia.Tight" Version="11.0.3" />
     <PackageReference Include="SkiaSharp" Version="2.88.7" />
     <PackageReference Include="System.Text.Json" Version="8.0.5" />

@@ -9,9 +9,10 @@ using ClaudeVisualChat.Controls;
 using ClaudeVisualChat.Tests.Ui;
 using Xunit;
 using Xunit.Abstractions;
-using AssistantBlock = ClaudeVisualChat.Protocol.AssistantBlock;
-using PermissionRequested = ClaudeVisualChat.Protocol.PermissionRequested;
-using ToolUseBlock = ClaudeVisualChat.Protocol.ToolUseBlock;
+using ClaudeCliProtocol;
+using AssistantBlock = ClaudeCliProtocol.AssistantBlock;
+using PermissionRequested = ClaudeCliProtocol.PermissionRequested;
+using ToolUseBlock = ClaudeCliProtocol.ToolUseBlock;
 
 namespace ClaudeVisualChat.Tests;
 

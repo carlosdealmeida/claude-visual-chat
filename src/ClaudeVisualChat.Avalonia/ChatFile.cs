@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using ClaudeCliProtocol;
 
 namespace ClaudeVisualChat;
 
@@ -60,7 +61,7 @@ public sealed class ChatFile : ChatObservableObject
 
     /// <summary>
     /// Where the file is on the claude's machine, once sent; the host sets it, and the message names it with
-    /// <see cref="Protocol.AttachedFileLine.Format"/>. A file read back from a session file has it from its line. Set
+    /// <see cref="AttachedFileLine.Format"/>. A file read back from a session file has it from its line. Set
     /// it on the UI thread.
     /// </summary>
     public string? RemotePath

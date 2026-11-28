@@ -13,7 +13,7 @@ using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using ClaudeVisualChat.Controls;
-using ClaudeVisualChat.Protocol;
+using ClaudeCliProtocol;
 using Xunit;
 
 namespace ClaudeVisualChat.Tests.Ui;
@@ -383,7 +383,7 @@ public class ModelSheetTests
         var c = TouchSamples.Opus();
         c.AvailableModels = TouchSamples.Models.Concat(new[]
         {
-            new ChatModel("nova", "claude-nova-1", "Nova 1", "Brand new", new[] { "low" }),   // a family of its own
+            new ModelOption("nova", "claude-nova-1", "Nova 1", "Brand new", new[] { "low" }),   // a family of its own
         }).ToList();
         var ui = new Opened(c);
         ui.View.Strings = ChatStrings.English;
@@ -456,8 +456,8 @@ public class ModelSheetTests
         {
             AvailableModels = new[]
             {
-                new ChatModel("opus", "claude-opus-5-5", "Opus 5.5", "", new[] { "low", "high" }),
-                new ChatModel("sonnet", "claude-sonnet-5-5", "Sonnet 5.5", "Efficient", new string[0]),
+                new ModelOption("opus", "claude-opus-5-5", "Opus 5.5", "", new[] { "low", "high" }),
+                new ModelOption("sonnet", "claude-sonnet-5-5", "Sonnet 5.5", "Efficient", new string[0]),
             },
         };
         c.Apply(new SessionStarted("s1", "opus", null, "default", "2.1.310"));
@@ -471,7 +471,7 @@ public class ModelSheetTests
     [AvaloniaFact]
     public void With_no_main_model_the_others_come_alone_without_their_label()
     {
-        var c = new ChatConversation { AvailableModels = new[] { new ChatModel("x", "mystery-1", "Mystery", "", new string[0]) } };
+        var c = new ChatConversation { AvailableModels = new[] { new ModelOption("x", "mystery-1", "Mystery", "", new string[0]) } };
         c.Apply(new SessionStarted("s1", "mystery-1", null, "default", "2.1.310"));
         var ui = new Opened(c);
         ui.OpenSheet();
@@ -609,12 +609,12 @@ public class ModelSheetTests
         UiHelpers.Pump();
         ui.OpenSheet();
         Assert.True(ui.Sheet.IsOpen);
-        c.AvailableModels = new ChatModel[0];                                // nothing to pick any more
+        c.AvailableModels = new ModelOption[0];                                // nothing to pick any more
         UiHelpers.Pump();
         Assert.False(ui.Sheet.IsOpen);
 
         // a list with only the default entry, which the sheet leaves out, is nothing to pick either
-        c.AvailableModels = new[] { new ChatModel("default", "claude-opus-5-5", "Default (recommended)", "", new string[0]) };
+        c.AvailableModels = new[] { new ModelOption("default", "claude-opus-5-5", "Default (recommended)", "", new string[0]) };
         UiHelpers.Pump();
         ui.OpenSheet();
         Assert.False(ui.Sheet.IsOpen);

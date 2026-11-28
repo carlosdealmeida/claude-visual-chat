@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Text.Json;
-using ClaudeVisualChat.Protocol;
+using ClaudeCliProtocol;
 
 namespace ClaudeVisualChat;
 
@@ -219,17 +219,6 @@ public sealed class ThinkingItem : ChatItem
 
     /// <summary>The <c>uuid</c> of the claude's line that brought it (what a later line names to replace it); null until that line comes.</summary>
     internal string? Uuid { get; set; }
-}
-
-/// <summary>What the advisor's verdict was (<see cref="AdvisorResultItem.Outcome"/>).</summary>
-public enum AdvisorOutcome
-{
-    /// <summary>It reviewed the conversation; what it said may be readable or redacted.</summary>
-    Reviewed,
-    /// <summary>It declined to advise on the request (a refusal).</summary>
-    Declined,
-    /// <summary>It could not be reached (an error, such as being overloaded).</summary>
-    Unavailable,
 }
 
 /// <summary>

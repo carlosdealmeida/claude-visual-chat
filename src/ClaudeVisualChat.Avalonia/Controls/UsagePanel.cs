@@ -9,6 +9,7 @@ using Avalonia.Controls.Shapes;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.VisualTree;
+using ClaudeCliProtocol;
 
 namespace ClaudeVisualChat.Controls;
 
@@ -381,7 +382,7 @@ internal sealed class ContextPanel : ChatInfoPanel
     /// <summary>The model's display name when the session offers it, else the name the claude gave.</summary>
     private static string ModelName(ChatConversation conversation, string model)
     {
-        foreach (var offered in conversation.AvailableModels ?? Array.Empty<ChatModel>())
+        foreach (var offered in conversation.AvailableModels ?? Array.Empty<ModelOption>())
         {
             if (string.Equals(offered.Value, model, StringComparison.Ordinal) || string.Equals(offered.ResolvedModel, model, StringComparison.Ordinal))
                 return offered.DisplayName;

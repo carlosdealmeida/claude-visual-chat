@@ -10,12 +10,13 @@ using Avalonia.Media;
 using Avalonia.VisualTree;
 using ClaudeVisualChat.Controls;
 using Xunit;
-using PermissionCancelled = ClaudeVisualChat.Protocol.PermissionCancelled;
-using PermissionRequested = ClaudeVisualChat.Protocol.PermissionRequested;
-using PromptCacheUsed = ClaudeVisualChat.Protocol.PromptCacheUsed;
-using ModelRefusalFallback = ClaudeVisualChat.Protocol.ModelRefusalFallback;
-using StatusChanged = ClaudeVisualChat.Protocol.StatusChanged;
-using SystemNotice = ClaudeVisualChat.Protocol.SystemNotice;
+using ClaudeCliProtocol;
+using PermissionCancelled = ClaudeCliProtocol.PermissionCancelled;
+using PermissionRequested = ClaudeCliProtocol.PermissionRequested;
+using PromptCacheUsed = ClaudeCliProtocol.PromptCacheUsed;
+using ModelRefusalFallback = ClaudeCliProtocol.ModelRefusalFallback;
+using StatusChanged = ClaudeCliProtocol.StatusChanged;
+using SystemNotice = ClaudeCliProtocol.SystemNotice;
 
 namespace ClaudeVisualChat.Tests.Ui;
 

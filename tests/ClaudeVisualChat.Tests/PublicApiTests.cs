@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using Xunit;
+using ClaudeCliProtocol;
 
 namespace ClaudeVisualChat.Tests;
 
@@ -26,8 +27,8 @@ public class PublicApiTests
     {
         var names = Library.GetExportedTypes().Select(t => t.FullName).ToHashSet();
 
-        Assert.Contains("ClaudeVisualChat.Protocol.TextContentBlock", names);
-        Assert.DoesNotContain("ClaudeVisualChat.Protocol.TextBlock", names); // Avalonia.Controls.TextBlock
+        Assert.Contains("ClaudeCliProtocol.TextContentBlock", names);
+        Assert.DoesNotContain("ClaudeCliProtocol.TextBlock", names); // Avalonia.Controls.TextBlock
         Assert.Contains("ClaudeVisualChat.ChatObservableObject", names);
         Assert.DoesNotContain("ClaudeVisualChat.ObservableObject", names); // CommunityToolkit.Mvvm's
         Assert.DoesNotContain("ClaudeVisualChat.Controls.ToolCallView", names); // drawn by the view, like the reply box
@@ -149,14 +150,14 @@ public class PublicApiTests
     public void The_permission_card_api_exists()
     {
         // the card of the extension 2.1.310 (0.6.0): the request's agent, "No" first, and no rule to remember
-        foreach (var type in new[] { typeof(PendingPermission), typeof(ClaudeVisualChat.Protocol.PermissionRequested) })
+        foreach (var type in new[] { typeof(PendingPermission), typeof(ClaudeCliProtocol.PermissionRequested) })
         {
             Assert.Equal(typeof(string), type.GetProperty("AgentId")?.PropertyType);
             Assert.Equal(typeof(bool), type.GetProperty("DefaultToNo")?.PropertyType);
             Assert.Equal(typeof(bool), type.GetProperty("SuppressAlwaysAllowRule")?.PropertyType);
         }
         // why the claude asks and what a hook said (0.10.0): the raw fields on both, and on the request the texts the card shows
-        foreach (var type in new[] { typeof(PendingPermission), typeof(ClaudeVisualChat.Protocol.PermissionRequested) })
+        foreach (var type in new[] { typeof(PendingPermission), typeof(ClaudeCliProtocol.PermissionRequested) })
         {
             foreach (var name in new[] { "DecisionReason", "DecisionReasonType", "DecisionReasonCode", "McpServerSource" })
                 Assert.Equal(typeof(string), type.GetProperty(name)?.PropertyType);
@@ -264,8 +265,8 @@ public class PublicApiTests
         var images = typeof(ToolCallItem).GetProperty("ResultImages");
         Assert.Equal(typeof(System.Collections.Generic.IReadOnlyList<ChatImage>), images?.PropertyType);
         Assert.False(images!.SetMethod!.IsPublic); // the conversation sets it
-        var blockImages = typeof(ClaudeVisualChat.Protocol.ToolResultBlock).GetProperty("Images");
-        Assert.Equal(typeof(System.Collections.Generic.IReadOnlyList<ClaudeVisualChat.Protocol.ImageBlock>), blockImages?.PropertyType);
+        var blockImages = typeof(ClaudeCliProtocol.ToolResultBlock).GetProperty("Images");
+        Assert.Equal(typeof(System.Collections.Generic.IReadOnlyList<ClaudeCliProtocol.ImageBlock>), blockImages?.PropertyType);
         Assert.Contains(blockImages!.SetMethod!.ReturnParameter.GetRequiredCustomModifiers(), m => m.Name == "IsExternalInit"); // init only
         foreach (var text in new[]
         {
@@ -280,7 +281,7 @@ public class PublicApiTests
         Assert.Equal(new[] { "Interrupted", "Compacted", "ApiRetry", "TurnFailed", "ToolInterrupted" }, System.Enum.GetNames(typeof(NoticeKind)));
         Assert.Equal(typeof(string), typeof(ChatStrings).GetProperty("ToolInterrupted")?.PropertyType);
         Assert.Equal(typeof(string), typeof(ChatStrings).GetProperty("ToolRejected")?.PropertyType); // public, so it stays
-        var ansi = typeof(ClaudeVisualChat.Protocol.AnsiText);
+        var ansi = typeof(ClaudeCliProtocol.AnsiText);
         Assert.True(ansi.IsAbstract && ansi.IsSealed && ansi.IsPublic);
         Assert.Equal(typeof(string), ansi.GetMethod("Strip", new[] { typeof(string) })?.ReturnType);
     }
@@ -296,10 +297,10 @@ public class PublicApiTests
         var waiting = typeof(AgentInfo).GetProperty("IsWaitingForPermission");
         Assert.Equal(typeof(bool), waiting?.PropertyType);
         Assert.False(waiting!.SetMethod!.IsPublic); // the conversation sets it
-        var prompt = typeof(ClaudeVisualChat.Protocol.AgentTaskStarted).GetProperty("Prompt");
+        var prompt = typeof(ClaudeCliProtocol.AgentTaskStarted).GetProperty("Prompt");
         Assert.Equal(typeof(string), prompt?.PropertyType);
         Assert.Contains(prompt!.SetMethod!.ReturnParameter.GetRequiredCustomModifiers(), m => m.Name == "IsExternalInit"); // init only
-        Assert.Equal(7, typeof(ClaudeVisualChat.Protocol.AgentTaskStarted).GetConstructors().Single().GetParameters().Length); // no new positional parameter
+        Assert.Equal(7, typeof(ClaudeCliProtocol.AgentTaskStarted).GetConstructors().Single().GetParameters().Length); // no new positional parameter
         Assert.Null(typeof(AgentInfo).GetProperty("Nested"));
         foreach (var text in new[]
         {
@@ -411,10 +412,10 @@ public class PublicApiTests
         Assert.Equal(typeof(string), uuid?.PropertyType);
         Assert.False(uuid!.SetMethod!.IsPublic); // the conversation sets it
         Assert.Null(typeof(AssistantTextItem).GetProperty("Rating")); // the rating shown stays internal
-        var blockUuid = typeof(ClaudeVisualChat.Protocol.AssistantBlock).GetProperty("Uuid");
+        var blockUuid = typeof(ClaudeCliProtocol.AssistantBlock).GetProperty("Uuid");
         Assert.Equal(typeof(string), blockUuid?.PropertyType);
         Assert.Contains(blockUuid!.SetMethod!.ReturnParameter.GetRequiredCustomModifiers(), m => m.Name == "IsExternalInit"); // init only
-        Assert.Equal(3, typeof(ClaudeVisualChat.Protocol.AssistantBlock).GetConstructors().Single().GetParameters().Length); // no new positional parameter
+        Assert.Equal(3, typeof(ClaudeCliProtocol.AssistantBlock).GetConstructors().Single().GetParameters().Length); // no new positional parameter
 
         var conversation = typeof(ChatConversation);
         Assert.Equal(typeof(System.EventHandler<LinkRequestedEventArgs>), conversation.GetEvent("LinkRequested")?.EventHandlerType);
@@ -494,13 +495,13 @@ public class PublicApiTests
         var names = Library.GetExportedTypes().Select(t => t.FullName).ToHashSet();
         foreach (var type in new[]
         {
-            "ClaudeVisualChat.ChatImage", "ClaudeVisualChat.AddImageResult", "ClaudeVisualChat.ChatCommand",
-            "ClaudeVisualChat.ChatModel", "ClaudeVisualChat.ContextUsage", "ClaudeVisualChat.ContextCategory",
+            "ClaudeVisualChat.ChatImage", "ClaudeVisualChat.AddImageResult", "ClaudeVisualChat.SlashCommand",
+            "ClaudeVisualChat.ModelOption", "ClaudeVisualChat.ContextUsage", "ClaudeVisualChat.ContextCategory",
             "ClaudeVisualChat.UsageLimits", "ClaudeVisualChat.UsageWindow", "ClaudeVisualChat.ChatPanel",
             "ClaudeVisualChat.ChatBrowserStatus", "ClaudeVisualChat.ChatRemoteControlStatus",
             "ClaudeVisualChat.EffortRequestedEventArgs", "ClaudeVisualChat.CommandInvokedEventArgs",
             "ClaudeVisualChat.RemoteControlLinkRequestedEventArgs", "ClaudeVisualChat.CommandOutputItem",
-            "ClaudeVisualChat.Protocol.SettingsApplied", "ClaudeVisualChat.Protocol.ModelRefusalFallback",
+            "ClaudeCliProtocol.SettingsApplied", "ClaudeCliProtocol.ModelRefusalFallback",
         })
         {
             Assert.Contains(type, names);
@@ -522,7 +523,7 @@ public class PublicApiTests
         }
         // the fast mode bolt (0.6.0): the state is read-only on the conversation, and the two events carry it as an init property
         Assert.Null(conversation.GetProperty("FastModeState")!.SetMethod?.IsPublic == true ? "public setter" : null);
-        foreach (var type in new[] { typeof(ClaudeVisualChat.Protocol.SessionStarted), typeof(ClaudeVisualChat.Protocol.TurnCompleted) })
+        foreach (var type in new[] { typeof(ClaudeCliProtocol.SessionStarted), typeof(ClaudeCliProtocol.TurnCompleted) })
             Assert.Equal(typeof(string), type.GetProperty("FastModeState")!.PropertyType);
         foreach (var text in new[] { "NetworkAccessToolTitle", "PermissionNetworkAccess", "FastModeEnabled", "FastModeCoolingDown" })
             Assert.NotNull(typeof(ChatStrings).GetProperty(text));
@@ -531,13 +532,13 @@ public class PublicApiTests
         foreach (var type in new[]
         {
             "ClaudeVisualChat.AgentInfo", "ClaudeVisualChat.AgentStatus",
-            "ClaudeVisualChat.Protocol.AgentTaskStarted", "ClaudeVisualChat.Protocol.AgentTaskProgress",
-            "ClaudeVisualChat.Protocol.AgentTaskUpdated", "ClaudeVisualChat.Protocol.AgentTaskFinished",
+            "ClaudeCliProtocol.AgentTaskStarted", "ClaudeCliProtocol.AgentTaskProgress",
+            "ClaudeCliProtocol.AgentTaskUpdated", "ClaudeCliProtocol.AgentTaskFinished",
         })
         {
             Assert.Contains(type, names);
         }
-        Assert.DoesNotContain("ClaudeVisualChat.Protocol.TaskNotificationText", names);
+        Assert.DoesNotContain("ClaudeCliProtocol.TaskNotificationText", names);
         foreach (var member in new[] { "Agents", "RunningAgents", "ShowAgents" })
             Assert.True(conversation.GetMember(member).Length > 0, "ChatConversation." + member);
         Assert.True(System.Enum.IsDefined(typeof(ChatPanel), "Agents"));
@@ -571,7 +572,7 @@ public class PublicApiTests
         foreach (var type in new[]
         {
             "ClaudeVisualChat.ChatFile", "ClaudeVisualChat.ChatFileKind", "ClaudeVisualChat.AddFileResult",
-            "ClaudeVisualChat.Protocol.AttachedFileLine",
+            "ClaudeCliProtocol.AttachedFileLine",
         })
         {
             Assert.Contains(type, names);
@@ -592,7 +593,7 @@ public class PublicApiTests
         Assert.Equal(new[] { "Pdf", "Text", "Csv" }, System.Enum.GetNames(typeof(ChatFileKind)));
         Assert.Equal(new[] { "Added", "TooMany", "TooBig", "NotSupported" }, System.Enum.GetNames(typeof(AddFileResult)));
         Assert.Equal(typeof(System.Threading.Tasks.Task<AddFileResult>), conversation.GetMethod("AddFileAsync")!.ReturnType);
-        var line = typeof(ClaudeVisualChat.Protocol.AttachedFileLine);
+        var line = typeof(ClaudeCliProtocol.AttachedFileLine);
         Assert.NotNull(line.GetMethod("Format"));
         Assert.NotNull(line.GetMethod("Split"));
 
@@ -675,9 +676,9 @@ public class PublicApiTests
         Assert.NotNull(send.GetMethod("UserMessage", new[] { typeof(string), typeof(System.Collections.Generic.IReadOnlyList<ChatImage>) }));
 
         // what the claude says of it: command_lifecycle
-        var lifecycle = Library.GetExportedTypes().SingleOrDefault(t => t.FullName == "ClaudeVisualChat.Protocol.CommandLifecycle");
+        var lifecycle = Library.GetExportedTypes().SingleOrDefault(t => t.FullName == "ClaudeCliProtocol.CommandLifecycle");
         Assert.NotNull(lifecycle);
-        Assert.True(typeof(ClaudeVisualChat.Protocol.ClaudeEvent).IsAssignableFrom(lifecycle));
+        Assert.True(typeof(ClaudeCliProtocol.ClaudeEvent).IsAssignableFrom(lifecycle));
         Assert.NotNull(lifecycle!.GetConstructor(new[] { typeof(string), typeof(string), typeof(bool) }));
         Assert.Equal(typeof(string), lifecycle.GetProperty("CommandUuid")?.PropertyType);
         Assert.Equal(typeof(string), lifecycle.GetProperty("State")?.PropertyType);
@@ -699,7 +700,7 @@ public class PublicApiTests
     {
         var names = Library.GetExportedTypes().Select(t => t.FullName).ToHashSet();
         Assert.Contains("ClaudeVisualChat.CompactionItem", names);
-        Assert.Contains("ClaudeVisualChat.Protocol.ThinkingTokens", names);
+        Assert.Contains("ClaudeCliProtocol.ThinkingTokens", names);
         Assert.True(typeof(CompactionItem).IsSealed && typeof(ChatItem).IsAssignableFrom(typeof(CompactionItem)));
         // the controls and the count are the library's own
         Assert.DoesNotContain("ClaudeVisualChat.Controls.CompactionCard", names);
@@ -718,22 +719,22 @@ public class PublicApiTests
         foreach (var (type, name, kind) in new[]
         {
             (typeof(CompactionItem), "Trigger", typeof(string)), (typeof(CompactionItem), "TokensBefore", typeof(long?)),
-            (typeof(ClaudeVisualChat.Protocol.SystemNotice), "Trigger", typeof(string)),
-            (typeof(ClaudeVisualChat.Protocol.SystemNotice), "PreTokens", typeof(long?)),
-            (typeof(ClaudeVisualChat.Protocol.SystemNotice), "PostTokens", typeof(long?)),
-            (typeof(ClaudeVisualChat.Protocol.UserBlock), "IsSynthetic", typeof(bool)),
-            (typeof(ClaudeVisualChat.Protocol.UserBlock), "Uuid", typeof(string)),
-            (typeof(ClaudeVisualChat.Protocol.UserBlock), "IsQueuedCommand", typeof(bool)),
-            (typeof(ClaudeVisualChat.Protocol.AssistantBlock), "IsSynthetic", typeof(bool)),
-            (typeof(ClaudeVisualChat.Protocol.AssistantBlock), "Supersedes", typeof(System.Collections.Generic.IReadOnlyList<string>)),
-            (typeof(ClaudeVisualChat.Protocol.BlockDelta), "EstimatedTokens", typeof(long?)),
+            (typeof(ClaudeCliProtocol.SystemNotice), "Trigger", typeof(string)),
+            (typeof(ClaudeCliProtocol.SystemNotice), "PreTokens", typeof(long?)),
+            (typeof(ClaudeCliProtocol.SystemNotice), "PostTokens", typeof(long?)),
+            (typeof(ClaudeCliProtocol.UserBlock), "IsSynthetic", typeof(bool)),
+            (typeof(ClaudeCliProtocol.UserBlock), "Uuid", typeof(string)),
+            (typeof(ClaudeCliProtocol.UserBlock), "IsQueuedCommand", typeof(bool)),
+            (typeof(ClaudeCliProtocol.AssistantBlock), "IsSynthetic", typeof(bool)),
+            (typeof(ClaudeCliProtocol.AssistantBlock), "Supersedes", typeof(System.Collections.Generic.IReadOnlyList<string>)),
+            (typeof(ClaudeCliProtocol.BlockDelta), "EstimatedTokens", typeof(long?)),
         })
         {
             var property = type.GetProperty(name);
             Assert.Equal(kind, property?.PropertyType);
             Assert.Contains(property!.SetMethod!.ReturnParameter.GetRequiredCustomModifiers(), m => m.Name == "IsExternalInit"); // init only
         }
-        Assert.Equal(typeof(long), typeof(ClaudeVisualChat.Protocol.ThinkingTokens).GetProperty("EstimatedTokens")?.PropertyType);
+        Assert.Equal(typeof(long), typeof(ClaudeCliProtocol.ThinkingTokens).GetProperty("EstimatedTokens")?.PropertyType);
 
         foreach (var text in new[] { "ThinkingNow", "ThinkingTokensEstimate", "CompactedChat", "CompactedChatShort", "CompactionNoSummary" })
         {
@@ -747,9 +748,9 @@ public class PublicApiTests
     [Fact]
     public void The_message_started_event_api()
     {
-        var started = typeof(ClaudeVisualChat.Protocol.MessageStarted);
-        Assert.Contains("ClaudeVisualChat.Protocol.MessageStarted", Library.GetExportedTypes().Select(t => t.FullName));
-        Assert.True(started.IsSealed && typeof(ClaudeVisualChat.Protocol.ClaudeEvent).IsAssignableFrom(started));
+        var started = typeof(ClaudeCliProtocol.MessageStarted);
+        Assert.Contains("ClaudeCliProtocol.MessageStarted", Library.GetExportedTypes().Select(t => t.FullName));
+        Assert.True(started.IsSealed && typeof(ClaudeCliProtocol.ClaudeEvent).IsAssignableFrom(started));
         Assert.NotNull(started.GetConstructor(new[] { typeof(string), typeof(string) }));
         Assert.Equal(typeof(string), started.GetProperty("MessageId")?.PropertyType);
         Assert.Equal(typeof(string), started.GetProperty("ParentToolUseId")?.PropertyType);
@@ -783,10 +784,10 @@ public class PublicApiTests
         Assert.Null(typeof(ToolCallItem).GetProperty("LiveOutputBytes"));
         Assert.Null(typeof(ToolCallItem).GetProperty("LiveOutputTruncated"));
 
-        var backgrounded = typeof(ClaudeVisualChat.Protocol.AgentTaskUpdated).GetProperty("IsBackgrounded");
+        var backgrounded = typeof(ClaudeCliProtocol.AgentTaskUpdated).GetProperty("IsBackgrounded");
         Assert.Equal(typeof(bool?), backgrounded?.PropertyType);
         Assert.Contains(backgrounded!.SetMethod!.ReturnParameter.GetRequiredCustomModifiers(), m => m.Name == "IsExternalInit"); // init only
-        Assert.NotNull(typeof(ClaudeVisualChat.Protocol.AgentTaskUpdated).GetConstructor(new[] { typeof(string), typeof(string) })); // no new positional parameter
+        Assert.NotNull(typeof(ClaudeCliProtocol.AgentTaskUpdated).GetConstructor(new[] { typeof(string), typeof(string) })); // no new positional parameter
 
         // the asking and the text it keeps stay internal
         foreach (var member in new[] { "CanRequestTaskOutput", "RequestTaskOutput" })
@@ -808,9 +809,9 @@ public class PublicApiTests
     {
         var names = Library.GetExportedTypes().Select(t => t.FullName).ToHashSet();
         Assert.Contains("ClaudeVisualChat.DividerItem", names);
-        Assert.Contains("ClaudeVisualChat.Protocol.Informational", names);
+        Assert.Contains("ClaudeCliProtocol.Informational", names);
         Assert.True(typeof(DividerItem).IsSealed && typeof(ChatItem).IsAssignableFrom(typeof(DividerItem)));
-        Assert.True(typeof(ClaudeVisualChat.Protocol.ClaudeEvent).IsAssignableFrom(typeof(ClaudeVisualChat.Protocol.Informational)));
+        Assert.True(typeof(ClaudeCliProtocol.ClaudeEvent).IsAssignableFrom(typeof(ClaudeCliProtocol.Informational)));
         Assert.DoesNotContain("ClaudeVisualChat.Controls.DividerLine", names);       // the control is the library's own
 
         Assert.Equal(typeof(string), typeof(DividerItem).GetProperty("Text")?.PropertyType);
@@ -818,8 +819,8 @@ public class PublicApiTests
         Assert.Equal(typeof(string), typeof(DividerItem).GetProperty("ShortText")?.PropertyType);
         Assert.Null(typeof(DividerItem).GetProperty("ShortText")!.SetMethod);
         Assert.Equal(typeof(bool), typeof(DividerItem).GetProperty("IsOpen")?.PropertyType);
-        Assert.Equal(typeof(string), typeof(ClaudeVisualChat.Protocol.Informational).GetProperty("Level")?.PropertyType);
-        Assert.Equal(typeof(string), typeof(ClaudeVisualChat.Protocol.Informational).GetProperty("Text")?.PropertyType);
+        Assert.Equal(typeof(string), typeof(ClaudeCliProtocol.Informational).GetProperty("Level")?.PropertyType);
+        Assert.Equal(typeof(string), typeof(ClaudeCliProtocol.Informational).GetProperty("Text")?.PropertyType);
 
         foreach (var text in new[] { "SwitchedTo", "SwitchedModel" })
         {
@@ -837,11 +838,11 @@ public class PublicApiTests
         Assert.Equal(typeof(bool), typeof(ChatConversation).GetProperty("IsRunningStartupHooks")?.PropertyType);
         Assert.Null(typeof(ChatConversation).GetProperty("IsRunningStartupHooks")!.SetMethod);
 
-        var started = typeof(ClaudeVisualChat.Protocol.HookStarted);
+        var started = typeof(ClaudeCliProtocol.HookStarted);
         Assert.Equal(typeof(string), started.GetProperty("HookId")?.PropertyType);
         Assert.Equal(typeof(string), started.GetProperty("HookEvent")?.PropertyType);
-        Assert.True(typeof(ClaudeVisualChat.Protocol.ClaudeEvent).IsAssignableFrom(started));
-        Assert.Equal(typeof(string), typeof(ClaudeVisualChat.Protocol.HookFinished).GetProperty("HookId")?.PropertyType);
+        Assert.True(typeof(ClaudeCliProtocol.ClaudeEvent).IsAssignableFrom(started));
+        Assert.Equal(typeof(string), typeof(ClaudeCliProtocol.HookFinished).GetProperty("HookId")?.PropertyType);
 
         var view = typeof(ClaudeVisualChat.Controls.ClaudeChatView);
         Assert.Equal(typeof(System.Collections.Generic.IReadOnlyList<string>), view.GetProperty("SpinnerVerbs")?.PropertyType);
@@ -896,12 +897,12 @@ public class PublicApiTests
     {
         var names = Library.GetExportedTypes().Select(t => t.FullName).ToHashSet();
         Assert.Contains("ClaudeVisualChat.ExternalMessageItem", names);
-        Assert.Contains("ClaudeVisualChat.Protocol.MessageOrigin", names);
+        Assert.Contains("ClaudeCliProtocol.MessageOrigin", names);
         Assert.True(typeof(ExternalMessageItem).IsSealed && typeof(ChatItem).IsAssignableFrom(typeof(ExternalMessageItem)));
         Assert.False(typeof(UserMessageItem).IsAssignableFrom(typeof(ExternalMessageItem)));   // it is no prompt
         // the reader and the card are the library's own
-        Assert.DoesNotContain("ClaudeVisualChat.Protocol.TaggedMessage", names);
-        Assert.DoesNotContain("ClaudeVisualChat.Protocol.TaggedSection", names);
+        Assert.DoesNotContain("ClaudeCliProtocol.TaggedMessage", names);
+        Assert.DoesNotContain("ClaudeCliProtocol.TaggedSection", names);
         Assert.DoesNotContain("ClaudeVisualChat.Controls.ExternalMessageCard", names);
 
         foreach (var (name, kind) in new[]
@@ -915,17 +916,17 @@ public class PublicApiTests
             Assert.Contains(typeof(ExternalMessageItem).GetProperty(name)!.SetMethod!.ReturnParameter.GetRequiredCustomModifiers(), m => m.Name == "IsExternalInit");
         Assert.NotNull(typeof(ExternalMessageItem).GetConstructor(new[] { typeof(string) }));
 
-        var origin = typeof(ClaudeVisualChat.Protocol.MessageOrigin);
+        var origin = typeof(ClaudeCliProtocol.MessageOrigin);
         Assert.Equal(typeof(string), origin.GetProperty("Kind")?.PropertyType);
         foreach (var name in new[] { "Name", "SenderTaskId", "Subkind" })
         {
             Assert.Equal(typeof(string), origin.GetProperty(name)?.PropertyType);
             Assert.Contains(origin.GetProperty(name)!.SetMethod!.ReturnParameter.GetRequiredCustomModifiers(), m => m.Name == "IsExternalInit");
         }
-        var userBlock = typeof(ClaudeVisualChat.Protocol.UserBlock).GetProperty("Origin");
+        var userBlock = typeof(ClaudeCliProtocol.UserBlock).GetProperty("Origin");
         Assert.Equal(origin, userBlock?.PropertyType);
         Assert.Contains(userBlock!.SetMethod!.ReturnParameter.GetRequiredCustomModifiers(), m => m.Name == "IsExternalInit");   // the record grew by an init property
-        Assert.Equal(5, typeof(ClaudeVisualChat.Protocol.UserBlock).GetConstructors().Single().GetParameters().Length);          // and not by a parameter
+        Assert.Equal(5, typeof(ClaudeCliProtocol.UserBlock).GetConstructors().Single().GetParameters().Length);          // and not by a parameter
 
         foreach (var text in new[]
         {
@@ -1040,13 +1041,13 @@ public class PublicApiTests
         }
 
         // the events of the protocol
-        Assert.Contains("ClaudeVisualChat.Protocol.AccountReported", names);
-        Assert.NotNull(typeof(ClaudeVisualChat.Protocol.ControlAcknowledged).GetProperty("Error"));
-        var apiTime = typeof(ClaudeVisualChat.Protocol.TurnCompleted).GetProperty("ApiDurationMs");
+        Assert.Contains("ClaudeCliProtocol.AccountReported", names);
+        Assert.NotNull(typeof(ClaudeCliProtocol.ControlAcknowledged).GetProperty("Error"));
+        var apiTime = typeof(ClaudeCliProtocol.TurnCompleted).GetProperty("ApiDurationMs");
         Assert.Equal(typeof(long?), apiTime?.PropertyType);
         Assert.Contains(apiTime!.SetMethod!.ReturnParameter.GetRequiredCustomModifiers(), m => m.Name == "IsExternalInit"); // init only
-        Assert.Equal(6, typeof(ClaudeVisualChat.Protocol.TurnCompleted).GetConstructors().Max(c => c.GetParameters().Length)); // no new positional parameter
-        Assert.Equal(3, typeof(ClaudeVisualChat.Protocol.ControlAcknowledged).GetConstructors().Max(c => c.GetParameters().Length));
+        Assert.Equal(6, typeof(ClaudeCliProtocol.TurnCompleted).GetConstructors().Max(c => c.GetParameters().Length)); // no new positional parameter
+        Assert.Equal(3, typeof(ClaudeCliProtocol.ControlAcknowledged).GetConstructors().Max(c => c.GetParameters().Length));
     }
 
     [Fact]
@@ -1064,7 +1065,7 @@ public class PublicApiTests
         var exported = Library.GetExportedTypes().Select(t => t.FullName).ToList();
         foreach (var hidden in new[] { "LiveAnnouncer", "AnnouncementFeed", "MessageContextLines" })
             Assert.DoesNotContain("ClaudeVisualChat.Controls." + hidden, exported);
-        Assert.DoesNotContain("ClaudeVisualChat.Protocol.ContextBlock", exported);
+        Assert.DoesNotContain("ClaudeCliProtocol.ContextBlock", exported);
 
         foreach (var name in new[]
         {
@@ -1088,8 +1089,8 @@ public class PublicApiTests
         foreach (var (type, name) in new[]
         {
             (typeof(NoticeItem), "Message"),
-            (typeof(ClaudeVisualChat.Protocol.TurnCompleted), "ErrorMessage"),
-            (typeof(ClaudeVisualChat.Protocol.SystemNotice), "ErrorMessage"),
+            (typeof(ClaudeCliProtocol.TurnCompleted), "ErrorMessage"),
+            (typeof(ClaudeCliProtocol.SystemNotice), "ErrorMessage"),
         })
         {
             var property = type.GetProperty(name);
@@ -1104,7 +1105,7 @@ public class PublicApiTests
     {
         var names = Library.GetExportedTypes().Select(t => t.FullName).ToHashSet();
         Assert.Contains("ClaudeVisualChat.AuthConflict", names);
-        Assert.Contains("ClaudeVisualChat.Protocol.AuthConflictReported", names);
+        Assert.Contains("ClaudeCliProtocol.AuthConflictReported", names);
         Assert.Equal(new[] { "TokenSource", "ApiKeySource" },
             typeof(AuthConflict).GetConstructors().Single().GetParameters().Select(p => p.Name).ToArray());
         Assert.Equal(typeof(AuthConflict), typeof(ChatConversation).GetProperty("AuthConflict")?.PropertyType);
@@ -1131,15 +1132,15 @@ public class PublicApiTests
     {
         var names = Library.GetExportedTypes().Select(t => t.FullName).ToHashSet();
         Assert.Contains("ClaudeVisualChat.PeerHoldItem", names);
-        Assert.Contains("ClaudeVisualChat.Protocol.PeerMessageHold", names);
+        Assert.Contains("ClaudeCliProtocol.PeerMessageHold", names);
         Assert.True(typeof(PeerHoldItem).IsSealed && typeof(ChatItem).IsAssignableFrom(typeof(PeerHoldItem)));
         Assert.Equal(typeof(string), typeof(PeerHoldItem).GetProperty("Text")?.PropertyType);
         Assert.Null(typeof(PeerHoldItem).GetProperty("Text")!.SetMethod);
         Assert.Equal(typeof(bool), typeof(PeerHoldItem).GetProperty("PointsToUserSettings")?.PropertyType);
         Assert.Null(typeof(PeerHoldItem).GetProperty("PointsToUserSettings")!.SetMethod);
 
-        var hold = typeof(ClaudeVisualChat.Protocol.PeerMessageHold);
-        Assert.True(hold.IsSealed && typeof(ClaudeVisualChat.Protocol.ClaudeEvent).IsAssignableFrom(hold));
+        var hold = typeof(ClaudeCliProtocol.PeerMessageHold);
+        Assert.True(hold.IsSealed && typeof(ClaudeCliProtocol.ClaudeEvent).IsAssignableFrom(hold));
         foreach (var name in new[] { "State", "From", "MessageUuid", "FromName", "Cause", "Outcome" })
             Assert.Equal(typeof(string), hold.GetProperty(name)?.PropertyType);
         foreach (var name in new[] { "MessageUuid", "FromName", "Cause", "Outcome" })
@@ -1168,7 +1169,7 @@ public class PublicApiTests
         foreach (var name in new[]
         {
             "ClaudeVisualChat.AdvisorOutcome", "ClaudeVisualChat.AdvisorCallItem", "ClaudeVisualChat.AdvisorResultItem",
-            "ClaudeVisualChat.Protocol.AdvisorUseBlock", "ClaudeVisualChat.Protocol.AdvisorResultBlock",
+            "ClaudeCliProtocol.AdvisorUseBlock", "ClaudeCliProtocol.AdvisorResultBlock",
         })
             Assert.Contains(name, names);
         Assert.Equal(new[] { "Reviewed", "Declined", "Unavailable" }, System.Enum.GetNames(typeof(AdvisorOutcome)));
@@ -1191,11 +1192,11 @@ public class PublicApiTests
         Assert.Equal(typeof(bool), result.GetProperty("CanExpand")?.PropertyType);
         Assert.Null(result.GetProperty("CanExpand")!.SetMethod);
 
-        var use = typeof(ClaudeVisualChat.Protocol.AdvisorUseBlock);
-        Assert.True(use.IsSealed && typeof(ClaudeVisualChat.Protocol.ContentBlock).IsAssignableFrom(use));
+        var use = typeof(ClaudeCliProtocol.AdvisorUseBlock);
+        Assert.True(use.IsSealed && typeof(ClaudeCliProtocol.ContentBlock).IsAssignableFrom(use));
         Assert.Equal(new[] { "Id" }, use.GetConstructors().Single().GetParameters().Select(p => p.Name).ToArray());
-        var verdict = typeof(ClaudeVisualChat.Protocol.AdvisorResultBlock);
-        Assert.True(verdict.IsSealed && typeof(ClaudeVisualChat.Protocol.ContentBlock).IsAssignableFrom(verdict));
+        var verdict = typeof(ClaudeCliProtocol.AdvisorResultBlock);
+        Assert.True(verdict.IsSealed && typeof(ClaudeCliProtocol.ContentBlock).IsAssignableFrom(verdict));
         Assert.Equal(new[] { "ToolUseId", "Outcome" },
             verdict.GetConstructors().Single(c => c.GetParameters().Length == 2).GetParameters().Select(p => p.Name).ToArray());
         foreach (var name in new[] { "Text", "ErrorCode" })
@@ -1217,12 +1218,12 @@ public class PublicApiTests
     public void The_ultrathink_api()
     {
         var names = Library.GetExportedTypes().Select(t => t.FullName).ToHashSet();
-        Assert.Contains("ClaudeVisualChat.Protocol.PerTurnEffortChanged", names);
-        var changed = typeof(ClaudeVisualChat.Protocol.PerTurnEffortChanged);
-        Assert.True(changed.IsSealed && typeof(ClaudeVisualChat.Protocol.ClaudeEvent).IsAssignableFrom(changed));
+        Assert.Contains("ClaudeCliProtocol.PerTurnEffortChanged", names);
+        var changed = typeof(ClaudeCliProtocol.PerTurnEffortChanged);
+        Assert.True(changed.IsSealed && typeof(ClaudeCliProtocol.ClaudeEvent).IsAssignableFrom(changed));
         Assert.NotNull(changed.GetConstructor(System.Type.EmptyTypes));
 
-        foreach (var type in new[] { typeof(ClaudeVisualChat.Protocol.SessionStarted), typeof(ClaudeVisualChat.Protocol.SettingsApplied) })
+        foreach (var type in new[] { typeof(ClaudeCliProtocol.SessionStarted), typeof(ClaudeCliProtocol.SettingsApplied) })
         {
             var property = type.GetProperty("UltrathinkAvailable");
             Assert.Equal(typeof(bool?), property?.PropertyType);
@@ -1243,16 +1244,16 @@ public class PublicApiTests
         foreach (var name in new[]
         {
             "ClaudeVisualChat.BackgroundTaskInfo", "ClaudeVisualChat.BackgroundTaskStatus",
-            "ClaudeVisualChat.Protocol.BackgroundTaskEntry", "ClaudeVisualChat.Protocol.BackgroundTasksChanged",
+            "ClaudeCliProtocol.BackgroundTaskEntry", "ClaudeCliProtocol.BackgroundTasksChanged",
         })
             Assert.Contains(name, names);
 
-        var entry = typeof(ClaudeVisualChat.Protocol.BackgroundTaskEntry);
+        var entry = typeof(ClaudeCliProtocol.BackgroundTaskEntry);
         Assert.True(entry.IsSealed);
         Assert.Equal(new[] { "TaskId", "TaskType", "Description" }, entry.GetConstructors().Single(c => c.GetParameters().Length == 3).GetParameters().Select(p => p.Name).ToArray());
-        var changed = typeof(ClaudeVisualChat.Protocol.BackgroundTasksChanged);
-        Assert.True(changed.IsSealed && typeof(ClaudeVisualChat.Protocol.ClaudeEvent).IsAssignableFrom(changed));
-        Assert.Equal(typeof(System.Collections.Generic.IReadOnlyList<ClaudeVisualChat.Protocol.BackgroundTaskEntry>), changed.GetProperty("Tasks")?.PropertyType);
+        var changed = typeof(ClaudeCliProtocol.BackgroundTasksChanged);
+        Assert.True(changed.IsSealed && typeof(ClaudeCliProtocol.ClaudeEvent).IsAssignableFrom(changed));
+        Assert.Equal(typeof(System.Collections.Generic.IReadOnlyList<ClaudeCliProtocol.BackgroundTaskEntry>), changed.GetProperty("Tasks")?.PropertyType);
 
         Assert.Equal(new[] { "Running", "Finished", "Failed", "Stopped", "Ended" }, System.Enum.GetNames(typeof(BackgroundTaskStatus)));
         var info = typeof(BackgroundTaskInfo);

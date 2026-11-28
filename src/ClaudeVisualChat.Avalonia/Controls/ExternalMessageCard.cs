@@ -11,7 +11,7 @@ using Avalonia.Controls.Shapes;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.VisualTree;
-using ClaudeVisualChat.Protocol;
+using ClaudeCliProtocol;
 
 namespace ClaudeVisualChat.Controls;
 

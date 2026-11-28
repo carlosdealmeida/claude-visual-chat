@@ -12,15 +12,16 @@ using Avalonia.VisualTree;
 using ClaudeVisualChat.Controls;
 using SkiaSharp;
 using Xunit;
-using AgentTaskStarted = ClaudeVisualChat.Protocol.AgentTaskStarted;
-using AssistantBlock = ClaudeVisualChat.Protocol.AssistantBlock;
-using ContextUsageReported = ClaudeVisualChat.Protocol.ContextUsageReported;
-using PermissionRequested = ClaudeVisualChat.Protocol.PermissionRequested;
-using PromptCacheUsed = ClaudeVisualChat.Protocol.PromptCacheUsed;
-using SessionStarted = ClaudeVisualChat.Protocol.SessionStarted;
-using SettingsApplied = ClaudeVisualChat.Protocol.SettingsApplied;
-using StatusChanged = ClaudeVisualChat.Protocol.StatusChanged;
-using ToolUseBlock = ClaudeVisualChat.Protocol.ToolUseBlock;
+using ClaudeCliProtocol;
+using AgentTaskStarted = ClaudeCliProtocol.AgentTaskStarted;
+using AssistantBlock = ClaudeCliProtocol.AssistantBlock;
+using ContextUsageReported = ClaudeCliProtocol.ContextUsageReported;
+using PermissionRequested = ClaudeCliProtocol.PermissionRequested;
+using PromptCacheUsed = ClaudeCliProtocol.PromptCacheUsed;
+using SessionStarted = ClaudeCliProtocol.SessionStarted;
+using SettingsApplied = ClaudeCliProtocol.SettingsApplied;
+using StatusChanged = ClaudeCliProtocol.StatusChanged;
+using ToolUseBlock = ClaudeCliProtocol.ToolUseBlock;
 
 namespace ClaudeVisualChat.Tests.Ui;
 
@@ -30,9 +31,9 @@ namespace ClaudeVisualChat.Tests.Ui;
 /// </summary>
 public class DetachTests
 {
-    private static readonly IReadOnlyList<ChatModel> Models = new[]
+    private static readonly IReadOnlyList<ModelOption> Models = new[]
     {
-        new ChatModel("opus", "claude-opus-5-5", "Opus 5.5", "For complex work and everyday tasks", new[] { "low", "medium", "high" }),
+        new ModelOption("opus", "claude-opus-5-5", "Opus 5.5", "For complex work and everyday tasks", new[] { "low", "medium", "high" }),
     };
 
     private static JsonElement J(string json)
@@ -481,8 +482,8 @@ public class DetachTests
     {
         var c = Conversation();
         c.Apply(new AssistantBlock("m1", null, new ToolUseBlock("t1", "Bash", J("{\"command\":\"seq 20\"}"))));
-        c.Apply(new ClaudeVisualChat.Protocol.UserBlock(null,
-            new ClaudeVisualChat.Protocol.ToolResultBlock("t1", string.Join("\n", Enumerable.Range(1, 20).Select(i => "line " + i)), false), null, false, false));
+        c.Apply(new ClaudeCliProtocol.UserBlock(null,
+            new ClaudeCliProtocol.ToolResultBlock("t1", string.Join("\n", Enumerable.Range(1, 20).Select(i => "line " + i)), false), null, false, false));
         var tool = c.Items.OfType<ToolCallItem>().Single();
         var m = new Mounted(c);
         string Result() => m.View.GetVisualDescendants().OfType<SelectableTextBlock>().Single(t => (t.Text ?? "").StartsWith("line 1", StringComparison.Ordinal)).Text!;
@@ -908,9 +909,9 @@ public class DetachTests
     {
         var c = Conversation();
         c.Apply(new AssistantBlock("m1", null, new ToolUseBlock("t1", "mcp__claude-in-chrome__computer", J("{\"action\":\"screenshot\"}"))));
-        c.Apply(new ClaudeVisualChat.Protocol.UserBlock(null, new ClaudeVisualChat.Protocol.ToolResultBlock("t1", "ok", false)
+        c.Apply(new ClaudeCliProtocol.UserBlock(null, new ClaudeCliProtocol.ToolResultBlock("t1", "ok", false)
         {
-            Images = new[] { new ClaudeVisualChat.Protocol.ImageBlock("image/png", Convert.ToBase64String(Png(300, 100))) },
+            Images = new[] { new ClaudeCliProtocol.ImageBlock("image/png", Convert.ToBase64String(Png(300, 100))) },
         }, null, false, false));
         var tool = c.Items.OfType<ToolCallItem>().Single();
         var m = new Mounted(c);
@@ -1322,9 +1323,9 @@ public class DetachTests
         try
         {
             var c = Conversation();
-            c.Apply(new ClaudeVisualChat.Protocol.BlockStarted("m1", 0, null, new ClaudeVisualChat.Protocol.ThinkingBlock("")));
+            c.Apply(new ClaudeCliProtocol.BlockStarted("m1", 0, null, new ClaudeCliProtocol.ThinkingBlock("")));
             var thought = c.Items.OfType<ThinkingItem>().Single();
-            c.Apply(new ClaudeVisualChat.Protocol.ThinkingTokens(2000));
+            c.Apply(new ClaudeCliProtocol.ThinkingTokens(2000));
             var own = ItemHandlers(thought);
             var m = new Mounted(c);
             ThinkingLabel Label() => m.View.GetVisualDescendants().OfType<ThinkingLabel>().Single();
@@ -1342,7 +1343,7 @@ public class DetachTests
             label.Tick();                                                      // a late tick finds nothing to do
             Assert.False(label.IsTicking);
             now += 10_000;                                                     // a longer wait out, and the count changed meanwhile
-            c.Apply(new ClaudeVisualChat.Protocol.ThinkingTokens(3000));
+            c.Apply(new ClaudeCliProtocol.ThinkingTokens(3000));
             UiHelpers.Pump();
             Assert.Equal("Thinking... · 1.0k tokens", label.Text);            // leaving drew nothing, and nothing was drawn while out
 
@@ -1363,11 +1364,11 @@ public class DetachTests
             Assert.Equal("Thinking... · 3.0k tokens", label.Text);
 
             // the thought ends while out: back, it says how long it took, with no timer
-            c.Apply(new ClaudeVisualChat.Protocol.ThinkingTokens(4000));
+            c.Apply(new ClaudeCliProtocol.ThinkingTokens(4000));
             Assert.True(label.IsTicking);
             m.Out();
             Assert.False(label.IsTicking);
-            c.Apply(new AssistantBlock("m1", null, new ClaudeVisualChat.Protocol.ThinkingBlock("hm")) { ThinkingDurationMs = 5000 });
+            c.Apply(new AssistantBlock("m1", null, new ClaudeCliProtocol.ThinkingBlock("hm")) { ThinkingDurationMs = 5000 });
             m.In();
             label = Label();
             Assert.False(label.IsTicking);
@@ -1422,7 +1423,7 @@ public class DetachTests
             Assert.True(row.IsGlyphMoving);
 
             m.Out();                                                           // out when the line is over: back, it is hidden and still
-            c.Apply(new ClaudeVisualChat.Protocol.TurnCompleted("success", false, 10, 0, 1, 1));
+            c.Apply(new ClaudeCliProtocol.TurnCompleted("success", false, 10, 0, 1, 1));
             m.In();
             Assert.False(row.IsEffectivelyVisible);
             Assert.False(row.IsGlyphMoving);
@@ -1579,7 +1580,7 @@ public class DetachTests
     public void The_argument_hint_and_the_open_palette_come_back_right_after_the_view_returns()
     {
         var m = new Mounted(Conversation());
-        m.Conversation.Commands = new[] { new ChatCommand("review", "Review a pull request", "<pr>") };
+        m.Conversation.Commands = new[] { new SlashCommand("review", "Review a pull request", "<pr>") };
         var input = UiHelpers.Input(m.View);
         var hint = m.Composer.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Name == "ArgumentHint");
         input.Text = "/review ";
@@ -1588,15 +1589,15 @@ public class DetachTests
 
         // the commands change while the view is away: nothing follows them there, and the hint is right when the view is back
         m.Out();
-        m.Conversation.Commands = new[] { new ChatCommand("review", "Review a pull request", "") };
+        m.Conversation.Commands = new[] { new SlashCommand("review", "Review a pull request", "") };
         m.In();
         Assert.False(hint.IsVisible);
         m.Out();
-        m.Conversation.Commands = new[] { new ChatCommand("review", "Review a pull request", "<pull request>") };
+        m.Conversation.Commands = new[] { new SlashCommand("review", "Review a pull request", "<pull request>") };
         m.In();
         Assert.True(hint.IsVisible);
         Assert.Equal("/review <pull request>", string.Concat(hint.Inlines!.OfType<Avalonia.Controls.Documents.Run>().Select(r => r.Text)));
-        m.Conversation.Commands = new ChatCommand[0];     // and it follows them again
+        m.Conversation.Commands = new SlashCommand[0];     // and it follows them again
         UiHelpers.Pump();
         Assert.False(hint.IsVisible);
 
@@ -1765,8 +1766,8 @@ public class DetachTests
         var m = new Mounted(Conversation());
         var c = m.Conversation;
         c.Apply(new ContextUsageReported(new ContextUsage(30, 100, 30, new[] { new ContextCategory("Messages", 30, "used") })));
-        c.Apply(new ClaudeVisualChat.Protocol.AccountReported(new AccountInfo("claudeai", "a@b.co", null, "Max")));
-        c.Apply(new ClaudeVisualChat.Protocol.UsageLimitsReported(new UsageLimits(new[] { new UsageWindow("five_hour", 0.5, null) })));
+        c.Apply(new ClaudeCliProtocol.AccountReported(new AccountInfo("claudeai", "a@b.co", null, "Max")));
+        c.Apply(new ClaudeCliProtocol.UsageLimitsReported(new UsageLimits(new[] { new UsageWindow("five_hour", 0.5, null) })));
 
         foreach (var command in new[] { "context", "usage" })
         {
@@ -1783,7 +1784,7 @@ public class DetachTests
             m.Out();                                              // out of the window: the events go, nothing throws
             Handlers(c, out var left);
             Assert.True(left < shown);
-            c.Apply(new ClaudeVisualChat.Protocol.AccountReported(new AccountInfo("api-key", null, null, null)));
+            c.Apply(new ClaudeCliProtocol.AccountReported(new AccountInfo("api-key", null, null, null)));
             c.ClosePanel();                                       // the panel closes while the view is out
             c.InvokeCommand(command, "");
 
@@ -1793,7 +1794,7 @@ public class DetachTests
             Assert.True(Modal().IsEffectivelyVisible);
             if (command == "usage") Assert.Contains("API Key", UiHelpers.Texts(Modal()));
             else Assert.Equal(before, UiHelpers.Texts(Modal()));
-            c.Apply(new ClaudeVisualChat.Protocol.AccountReported(new AccountInfo("claudeai", "a@b.co", null, "Max")));
+            c.Apply(new ClaudeCliProtocol.AccountReported(new AccountInfo("claudeai", "a@b.co", null, "Max")));
             c.ClosePanel();
             UiHelpers.Pump();
             Assert.False(Modal().IsVisible);
@@ -1901,7 +1902,7 @@ public class DetachTests
     {
         var c = Conversation();
         c.Apply(new StatusChanged(null, "auto"));
-        c.Apply(new ClaudeVisualChat.Protocol.ModelRefusalFallback("claude-opus-5-5", "claude-sonnet-5-5", null));
+        c.Apply(new ClaudeCliProtocol.ModelRefusalFallback("claude-opus-5-5", "claude-sonnet-5-5", null));
         var m = new Mounted(c);
         var strings = m.View.Strings;
         var notice = m.View.GetVisualDescendants().OfType<AutoModeNotice>().Single();
@@ -1912,7 +1913,7 @@ public class DetachTests
 
         m.Out();
         c.AutoModeNoticeSeen = true; // what changes while out is drawn when it comes back
-        c.Apply(new ClaudeVisualChat.Protocol.ModelRefusalFallback("claude-sonnet-5-5", "claude-haiku-5", null));
+        c.Apply(new ClaudeCliProtocol.ModelRefusalFallback("claude-sonnet-5-5", "claude-haiku-5", null));
         UiHelpers.Pump();
 
         m.In();
@@ -1920,7 +1921,7 @@ public class DetachTests
         Assert.True(band.IsEffectivelyVisible);
         Assert.Contains(strings.FormatSwitchedTo("Haiku 5"), UiHelpers.Texts(band).Select(t => t.Trim()));
 
-        c.Apply(new ClaudeVisualChat.Protocol.ModelRefusalFallback("claude-haiku-5", "claude-opus-5-5", null)); // and it follows the conversation again
+        c.Apply(new ClaudeCliProtocol.ModelRefusalFallback("claude-haiku-5", "claude-opus-5-5", null)); // and it follows the conversation again
         UiHelpers.Pump();
         Assert.Contains(strings.FormatSwitchedTo("Opus 5.5"), UiHelpers.Texts(band).Select(t => t.Trim()));
         m.Window.Close();

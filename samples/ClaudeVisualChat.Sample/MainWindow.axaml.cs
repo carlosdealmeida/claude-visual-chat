@@ -11,6 +11,7 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
+using ClaudeCliProtocol;
 using ClaudeVisualChat.Protocol;
 
 namespace ClaudeVisualChat.Sample;
@@ -34,11 +35,11 @@ public partial class MainWindow : Window
     private static readonly string[] EffortLevels = { "low", "medium", "high", "xhigh", "max" };
 
     /// <summary>The models the sample offers, as the claude lists them in its <c>initialize</c> answer.</summary>
-    private static readonly ChatModel[] Models =
+    private static readonly ModelOption[] Models =
     {
-        new ChatModel("opus", "claude-opus-5-5", "Opus 5.5", "For complex work and everyday tasks", EffortLevels),
-        new ChatModel("sonnet", "claude-sonnet-5-5", "Sonnet 5.5", "Most efficient for simpler tasks", EffortLevels),
-        new ChatModel("haiku", "claude-haiku-4-5-20251001", "Haiku 4.5", "Fastest for quick answers", Array.Empty<string>()),
+        new ModelOption("opus", "claude-opus-5-5", "Opus 5.5", "For complex work and everyday tasks", EffortLevels),
+        new ModelOption("sonnet", "claude-sonnet-5-5", "Sonnet 5.5", "Most efficient for simpler tasks", EffortLevels),
+        new ModelOption("haiku", "claude-haiku-4-5-20251001", "Haiku 4.5", "Fastest for quick answers", Array.Empty<string>()),
     };
 
     /// <summary>A made-up link: the sample opens nothing.</summary>

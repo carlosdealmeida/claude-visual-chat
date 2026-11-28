@@ -12,11 +12,12 @@ using Avalonia.Input;
 using Avalonia.VisualTree;
 using ClaudeVisualChat.Controls;
 using Xunit;
-using AssistantBlock = ClaudeVisualChat.Protocol.AssistantBlock;
-using PermissionRequested = ClaudeVisualChat.Protocol.PermissionRequested;
-using ToolResultBlock = ClaudeVisualChat.Protocol.ToolResultBlock;
-using ToolUseBlock = ClaudeVisualChat.Protocol.ToolUseBlock;
-using UserBlock = ClaudeVisualChat.Protocol.UserBlock;
+using ClaudeCliProtocol;
+using AssistantBlock = ClaudeCliProtocol.AssistantBlock;
+using PermissionRequested = ClaudeCliProtocol.PermissionRequested;
+using ToolResultBlock = ClaudeCliProtocol.ToolResultBlock;
+using ToolUseBlock = ClaudeCliProtocol.ToolUseBlock;
+using UserBlock = ClaudeCliProtocol.UserBlock;
 
 namespace ClaudeVisualChat.Tests.Ui;
 

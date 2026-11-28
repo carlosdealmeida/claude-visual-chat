@@ -10,10 +10,11 @@ using Avalonia.Headless.XUnit;
 using Avalonia.VisualTree;
 using ClaudeVisualChat.Controls;
 using Xunit;
-using AssistantBlock = ClaudeVisualChat.Protocol.AssistantBlock;
-using PermissionRequested = ClaudeVisualChat.Protocol.PermissionRequested;
-using ToolUseBlock = ClaudeVisualChat.Protocol.ToolUseBlock;
-using TurnCompleted = ClaudeVisualChat.Protocol.TurnCompleted;
+using ClaudeCliProtocol;
+using AssistantBlock = ClaudeCliProtocol.AssistantBlock;
+using PermissionRequested = ClaudeCliProtocol.PermissionRequested;
+using ToolUseBlock = ClaudeCliProtocol.ToolUseBlock;
+using TurnCompleted = ClaudeCliProtocol.TurnCompleted;
 
 namespace ClaudeVisualChat.Tests.Ui;
 
@@ -230,8 +231,8 @@ public class AccessibilityTests
         var c = new ChatConversation();
         var (_, window, announcer) = Open(c);
 
-        c.Apply(new ClaudeVisualChat.Protocol.StatusChanged("compacting", null));
-        c.Apply(new ClaudeVisualChat.Protocol.HookStarted("h1", "SessionStart"));
+        c.Apply(new ClaudeCliProtocol.StatusChanged("compacting", null));
+        c.Apply(new ClaudeCliProtocol.HookStarted("h1", "SessionStart"));
         Assert.Equal(new[] { "Compacting conversation.", "Running start-up hooks." }, Drain(announcer));
 
         FocusViewTests.SetBusy(c, true);

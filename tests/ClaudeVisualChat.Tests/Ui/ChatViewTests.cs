@@ -18,12 +18,13 @@ using Avalonia.VisualTree;
 using ClaudeVisualChat.Controls;
 using Xunit;
 using Xunit.Abstractions;
-using AssistantBlock = ClaudeVisualChat.Protocol.AssistantBlock;
-using TextContentBlock = ClaudeVisualChat.Protocol.TextContentBlock;
-using ThinkingBlock = ClaudeVisualChat.Protocol.ThinkingBlock;
-using ToolResultBlock = ClaudeVisualChat.Protocol.ToolResultBlock;
-using ToolUseBlock = ClaudeVisualChat.Protocol.ToolUseBlock;
-using UserBlock = ClaudeVisualChat.Protocol.UserBlock;
+using ClaudeCliProtocol;
+using AssistantBlock = ClaudeCliProtocol.AssistantBlock;
+using TextContentBlock = ClaudeCliProtocol.TextContentBlock;
+using ThinkingBlock = ClaudeCliProtocol.ThinkingBlock;
+using ToolResultBlock = ClaudeCliProtocol.ToolResultBlock;
+using ToolUseBlock = ClaudeCliProtocol.ToolUseBlock;
+using UserBlock = ClaudeCliProtocol.UserBlock;
 
 namespace ClaudeVisualChat.Tests.Ui;
 
@@ -421,8 +422,8 @@ public class ChatViewTests
         var view = OpenIn(c, touch);
         Assert.NotSame(Resource(view, "ClaudeChat.DotFailed"), VisibleDot(view, tool).Fill); // still running: not red
 
-        c.Apply(new UserBlock(null, new ClaudeVisualChat.Protocol.TextContentBlock("[Request interrupted by user for tool use]"), null, false, false));
-        c.Apply(new ClaudeVisualChat.Protocol.TurnCompleted("error_during_execution", true, 1, null, null, null));
+        c.Apply(new UserBlock(null, new ClaudeCliProtocol.TextContentBlock("[Request interrupted by user for tool use]"), null, false, false));
+        c.Apply(new ClaudeCliProtocol.TurnCompleted("error_during_execution", true, 1, null, null, null));
         UiHelpers.Pump();
 
         Assert.Equal(ToolStatus.Rejected, tool.Status);
@@ -815,7 +816,7 @@ public class ChatViewTests
         Assert.Contains(DotOpacities(dot), o => o < 0.9);
 
         // the turn ends with the call still without a result (a subagent's, say): still again
-        c.Apply(new ClaudeVisualChat.Protocol.TurnCompleted("success", false, 10, 0, 1, 1));
+        c.Apply(new ClaudeCliProtocol.TurnCompleted("success", false, 10, 0, 1, 1));
         UiHelpers.Pump();
         Assert.DoesNotContain("running", row.Classes);
         var after = DotOpacities(dot);
@@ -1702,7 +1703,7 @@ public class ChatViewTests
         Assert.False(WorkingRow(view).IsGlyphMoving);
 
         // after the turn: still
-        c.Apply(new ClaudeVisualChat.Protocol.TurnCompleted("success", false, 10, 0, 1, 1));
+        c.Apply(new ClaudeCliProtocol.TurnCompleted("success", false, 10, 0, 1, 1));
         UiHelpers.Pump();
         Assert.False(WorkingRow(view).IsEffectivelyVisible);
         Assert.False(WorkingRow(view).IsGlyphMoving);
@@ -1742,13 +1743,13 @@ public class ChatViewTests
         var glyph = WorkingGlyph(view);
         Assert.Same(Resource(view, "ClaudeChat.Spinner"), glyph.Foreground);
         Assert.True(WorkingRow(view).IsGlyphMoving);
-        c.Apply(new ClaudeVisualChat.Protocol.StatusChanged(null, "acceptEdits"));
+        c.Apply(new ClaudeCliProtocol.StatusChanged(null, "acceptEdits"));
         view.Strings = ChatStrings.PortugueseBrazil;
         UiHelpers.Pump();
         Assert.Same(Resource(view, "ClaudeChat.Foreground"), glyph.Foreground);
         Assert.Contains(WorkingRow(view).Verb, ChatStrings.PortugueseBrazil.WorkingVerbs);
 
-        c.Apply(new ClaudeVisualChat.Protocol.TurnCompleted("success", false, 10, 0, 1, 1));
+        c.Apply(new ClaudeCliProtocol.TurnCompleted("success", false, 10, 0, 1, 1));
         UiHelpers.Pump();
         Assert.False(WorkingRow(view).IsEffectivelyVisible); // the turn is over
         window.Close();
@@ -3612,7 +3613,7 @@ public class ChatViewTests
         {
             c.Apply(new AssistantBlock("m_" + toolUseId, null, new ToolUseBlock(toolUseId, "Bash",
                 J("{\"command\":\"npm test\",\"description\":\"Runs the tests\"}"))));
-            c.Apply(new ClaudeVisualChat.Protocol.AgentTaskStarted(taskId, toolUseId, "", null, false, 0, "local_bash"));
+            c.Apply(new ClaudeCliProtocol.AgentTaskStarted(taskId, toolUseId, "", null, false, 0, "local_bash"));
             return c.Items.OfType<ToolCallItem>().Single(t => t.ToolUseId == toolUseId);
         }
 
@@ -3776,7 +3777,7 @@ public class ChatViewTests
         Assert.NotNull(LiveBox(view, host.Tool));
 
         // the turn is cut short with no result line: the call is rejected, and what it printed goes with it
-        host.C.Apply(new ClaudeVisualChat.Protocol.TurnCompleted("error_during_execution", true, 1, null, null, null));
+        host.C.Apply(new ClaudeCliProtocol.TurnCompleted("error_during_execution", true, 1, null, null, null));
         UiHelpers.Pump();
         Assert.Equal(ToolStatus.Rejected, host.Tool.Status);
         Assert.Null(host.Tool.LiveOutput);
@@ -4278,7 +4279,7 @@ public class ChatViewTests
         {
             var block = new ToolResultBlock("t1", result, isError)
             {
-                Images = images.Select(i => new ClaudeVisualChat.Protocol.ImageBlock("image/png", Convert.ToBase64String(Png(i.W, i.H)))).ToList(),
+                Images = images.Select(i => new ClaudeCliProtocol.ImageBlock("image/png", Convert.ToBase64String(Png(i.W, i.H)))).ToList(),
             };
             c.Apply(new UserBlock(null, block, null, false, false));
         }
@@ -4665,13 +4666,13 @@ public class ChatViewTests
         try
         {
             var c = new ChatConversation();
-            c.Apply(new ClaudeVisualChat.Protocol.BlockStarted("m1", 0, null, new ClaudeVisualChat.Protocol.ThinkingBlock("")));
+            c.Apply(new ClaudeCliProtocol.BlockStarted("m1", 0, null, new ClaudeCliProtocol.ThinkingBlock("")));
             var (view, window) = Open(c);
             var row = view.GetVisualDescendants().OfType<ChatTimelineRow>().Single();
             var label = row.GetVisualDescendants().OfType<ThinkingLabel>().Single();
             Assert.Equal(new[] { "Thinking..." }, UiHelpers.Texts(row));       // no count yet: no tokens
 
-            c.Apply(new ClaudeVisualChat.Protocol.ThinkingTokens(1234));
+            c.Apply(new ClaudeCliProtocol.ThinkingTokens(1234));
             UiHelpers.Pump();
             Assert.Equal(new[] { "Thinking..." }, UiHelpers.Texts(row));       // it starts at 0 and climbs
             Assert.True(label.IsTicking);
@@ -4691,10 +4692,10 @@ public class ChatViewTests
             Assert.Equal(new[] { "Pensando... · 1,2k tokens" }, UiHelpers.Texts(row));
 
             // a lower count shows at once; the whole thought says how long it took, and no tokens
-            c.Apply(new ClaudeVisualChat.Protocol.ThinkingTokens(900));
+            c.Apply(new ClaudeCliProtocol.ThinkingTokens(900));
             UiHelpers.Pump();
             Assert.Equal(new[] { "Pensando... · 900 tokens" }, UiHelpers.Texts(row));
-            c.Apply(new AssistantBlock("m1", null, new ClaudeVisualChat.Protocol.ThinkingBlock("hm")) { ThinkingDurationMs = 2600 });
+            c.Apply(new AssistantBlock("m1", null, new ClaudeCliProtocol.ThinkingBlock("hm")) { ThinkingDurationMs = 2600 });
             UiHelpers.Pump();
             Assert.Equal(new[] { "Pensou por 3 s" }, UiHelpers.Texts(row));
             Assert.False(label.IsTicking);

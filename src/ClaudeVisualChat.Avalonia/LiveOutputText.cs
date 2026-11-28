@@ -1,5 +1,5 @@
 using System.Text;
-using ClaudeVisualChat.Protocol;
+using ClaudeCliProtocol;
 
 namespace ClaudeVisualChat;
 

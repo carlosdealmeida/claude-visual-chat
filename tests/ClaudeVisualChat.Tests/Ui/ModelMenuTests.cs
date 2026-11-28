@@ -10,7 +10,7 @@ using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using ClaudeVisualChat.Controls;
-using ClaudeVisualChat.Protocol;
+using ClaudeCliProtocol;
 using Xunit;
 
 namespace ClaudeVisualChat.Tests.Ui;
@@ -19,11 +19,11 @@ public class ModelMenuTests
 {
     private static readonly string[] AllLevels = { "low", "medium", "high", "xhigh", "max" };
 
-    private static readonly IReadOnlyList<ChatModel> Models = new[]
+    private static readonly IReadOnlyList<ModelOption> Models = new[]
     {
-        new ChatModel("opus", "claude-opus-5-5", "Opus 5.5", "For complex work and everyday tasks", AllLevels),
-        new ChatModel("sonnet", "claude-sonnet-5-5", "Sonnet 5.5", "Most efficient for simpler tasks", AllLevels),
-        new ChatModel("haiku", "claude-haiku-4-5-20251001", "Haiku 4.5", "Fastest for quick answers", new string[0]),
+        new ModelOption("opus", "claude-opus-5-5", "Opus 5.5", "For complex work and everyday tasks", AllLevels),
+        new ModelOption("sonnet", "claude-sonnet-5-5", "Sonnet 5.5", "Most efficient for simpler tasks", AllLevels),
+        new ModelOption("haiku", "claude-haiku-4-5-20251001", "Haiku 4.5", "Fastest for quick answers", new string[0]),
     };
 
     private sealed class Opened

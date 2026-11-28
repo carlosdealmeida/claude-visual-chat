@@ -8,6 +8,7 @@ using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using ClaudeCliProtocol;
 
 namespace ClaudeVisualChat.Controls;
 
@@ -130,7 +131,7 @@ internal sealed class CommandPalette : ChatMenuPopup
 
     private sealed class Entry
     {
-        internal ChatCommand? Command;
+        internal SlashCommand? Command;
         internal PaletteAction? Action;
     }
 
@@ -373,7 +374,7 @@ internal sealed class CommandPalette : ChatMenuPopup
         }
         var commands = _typed || query.Length > 0
             ? Rank(Alphabetical(_conversation?.PaletteCommands), query, strings)
-            : new List<ChatCommand>();
+            : new List<SlashCommand>();
         // as in the extension, /workflows waits for a filter: a bare "/" does not list it
         if (query.Length == 0) commands.RemoveAll(c => c.Name == WorkflowsCommand);
         var sections = new List<string>(PaletteSection.Order);
@@ -436,7 +437,7 @@ internal sealed class CommandPalette : ChatMenuPopup
 
     private static string LabelOf(PaletteAction action, ChatStrings strings) => action.Text?.Invoke(strings) ?? action.Label;
 
-    private Border Row(ChatCommand command, int index, ChatStrings strings)
+    private Border Row(SlashCommand command, int index, ChatStrings strings)
     {
         var label = new TextBlock { Text = "/" + command.Name };
         label.Classes.Add("ClaudeChatMenuLabel");
@@ -553,7 +554,7 @@ internal sealed class CommandPalette : ChatMenuPopup
     /// Sends <c>/name</c>: a command of the conversation's own becomes <see cref="ChatConversation.CommandInvoked"/>.
     /// What was typed to find it goes; a draft in the box stays.
     /// </summary>
-    private void Run(ChatCommand command)
+    private void Run(SlashCommand command)
     {
         var conversation = _conversation;
         var typed = _typed;
@@ -586,7 +587,7 @@ internal sealed class CommandPalette : ChatMenuPopup
     }
 
     /// <summary>Puts <c>/name </c> in the reply box, for the arguments.</summary>
-    private void Insert(ChatCommand command)
+    private void Insert(SlashCommand command)
     {
         IsOpen = false;
         if (_input == null || !CanAct(_conversation)) return;
@@ -601,16 +602,16 @@ internal sealed class CommandPalette : ChatMenuPopup
     /// the description having it. Inside each of these the commands keep the order they come in (<see cref="Rank"/> does not sort by
     /// name: the palette hands it the commands in alphabetical order). An empty query keeps them all, in that order.
     /// </summary>
-    internal static List<ChatCommand> Rank(IReadOnlyList<ChatCommand> commands, string query, ChatStrings strings) =>
+    internal static List<SlashCommand> Rank(IReadOnlyList<SlashCommand> commands, string query, ChatStrings strings) =>
         RankBy(commands, query, command => command.Name, command => Describe(command, strings));
 
     /// <summary>
     /// The commands by name, as the slash commands are listed with no filter: ignoring the case, then as written. An ordinal comparison, so
     /// that the order is the same on every machine whatever its culture (the names are the claude's, in ASCII).
     /// </summary>
-    private static List<ChatCommand> Alphabetical(IReadOnlyList<ChatCommand>? commands)
+    private static List<SlashCommand> Alphabetical(IReadOnlyList<SlashCommand>? commands)
     {
-        var sorted = new List<ChatCommand>(commands ?? Array.Empty<ChatCommand>());
+        var sorted = new List<SlashCommand>(commands ?? Array.Empty<SlashCommand>());
         sorted.Sort((a, b) =>
         {
             var order = string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase);
@@ -642,7 +643,7 @@ internal sealed class CommandPalette : ChatMenuPopup
     }
 
     /// <summary>The command's description; the conversation's own commands, listed without one, have the strings'.</summary>
-    private static string Describe(ChatCommand command, ChatStrings strings)
+    private static string Describe(SlashCommand command, ChatStrings strings)
     {
         if (!string.IsNullOrEmpty(command.Description)) return command.Description;
         return command.Name switch

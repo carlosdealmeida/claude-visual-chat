@@ -11,10 +11,11 @@ using Avalonia.VisualTree;
 using ClaudeVisualChat;
 using ClaudeVisualChat.Controls;
 using Xunit;
-using AssistantBlock = ClaudeVisualChat.Protocol.AssistantBlock;
-using ToolResultBlock = ClaudeVisualChat.Protocol.ToolResultBlock;
-using ToolUseBlock = ClaudeVisualChat.Protocol.ToolUseBlock;
-using UserBlock = ClaudeVisualChat.Protocol.UserBlock;
+using ClaudeCliProtocol;
+using AssistantBlock = ClaudeCliProtocol.AssistantBlock;
+using ToolResultBlock = ClaudeCliProtocol.ToolResultBlock;
+using ToolUseBlock = ClaudeCliProtocol.ToolUseBlock;
+using UserBlock = ClaudeCliProtocol.UserBlock;
 
 namespace ClaudeVisualChat.Tests.Ui;
 
@@ -73,7 +74,7 @@ public class FidelityTests
         c.Items.Add(new UserMessageItem("earlier"));
         for (var i = 0; i < 12; i++) c.Items.Add(new AssistantTextItem { Text = "Earlier answer " + i });
         c.Submit("Can you take the screenshot");
-        c.Apply(new AssistantBlock("m1", null, new ClaudeVisualChat.Protocol.TextContentBlock(
+        c.Apply(new AssistantBlock("m1", null, new ClaudeCliProtocol.TextContentBlock(
             "It passes: the behavior came from Task 5 and the test guards it. I change the `Offset` of the prompt's scroller to `SetCurrentValue`, as Task 5 does."))
         { Timestamp = Local(22, 23) });
         var file = "C:\\demo\\app\\src\\ClaudeVisualChat.Avalonia\\Controls\\PermissionPrompt.axaml.cs";
@@ -86,13 +87,13 @@ public class FidelityTests
         c.Apply(new UserBlock(null, new ToolResultBlock("t1", "ok", false), null, false, false));
         c.Apply(new AssistantBlock("m3", null, new ToolUseBlock("t2", "Read", J(JsonSerializer.Serialize(new { file_path = file, offset = 1, limit = 60 })))));
         c.Apply(new UserBlock(null, new ToolResultBlock("t2", "lines", false), null, false, false));
-        c.Apply(new AssistantBlock("m4", null, new ClaudeVisualChat.Protocol.ThinkingBlock("")));
+        c.Apply(new AssistantBlock("m4", null, new ClaudeCliProtocol.ThinkingBlock("")));
         c.Apply(new AssistantBlock("m5", null, new ToolUseBlock("t3", "Bash", J(JsonSerializer.Serialize(new
         {
             command = "dotnet build 2>&1 | grep -E \" error | warning \" | sort -u; dotnet build -c Release 2>&1 | grep -E \"error\"; for i in 1 2 3; do dotnet test --no-build 2>&1 | grep -E \"Passed|Failed\"; done",
             description = "Final Debug and Release build and three full test runs",
         })))));
-        c.Apply(new AssistantBlock("m6", null, new ClaudeVisualChat.Protocol.ThinkingBlock("")));
+        c.Apply(new AssistantBlock("m6", null, new ClaudeCliProtocol.ThinkingBlock("")));
         var lines = string.Join("\n", Enumerable.Range(1, 47).Select(i => i == 1 ? "param([string]$OutDir, [string]$Match = \"\")" : "# line " + i));
         c.Apply(new AssistantBlock("m7", null, new ToolUseBlock("t4", "Write", J(JsonSerializer.Serialize(new { file_path = "C:\\demo\\app\\print.ps1", content = lines })))));
         c.Apply(new UserBlock(null, new ToolResultBlock("t4", "written", false), null, false, false));
@@ -437,7 +438,7 @@ public class FidelityTests
         // a lone row has no line; a row that gets a neighbor gets it
         var lone = new ChatConversation();
         lone.Submit("hi");
-        lone.Apply(new AssistantBlock("m1", null, new ClaudeVisualChat.Protocol.TextContentBlock("hello")));
+        lone.Apply(new AssistantBlock("m1", null, new ClaudeCliProtocol.TextContentBlock("hello")));
         lone.Submit("again");
         (view, window) = OpenScene(lone);
         var hello = view.GetVisualDescendants().OfType<ChatTimelineRow>().Single(r => r.DataContext is AssistantTextItem);
@@ -594,7 +595,7 @@ public class FidelityTests
     {
         var c = ReferenceScene();
         c.SetPermissionMode("acceptEdits");
-        c.Apply(new ClaudeVisualChat.Protocol.StatusChanged(null, "acceptEdits"));
+        c.Apply(new ClaudeCliProtocol.StatusChanged(null, "acceptEdits"));
         var (view, window) = OpenScene(c);
         var composer = UiHelpers.Composer(view);
         var box = BoundsIn(composer.GetVisualDescendants().OfType<Border>().First(b => b.Classes.Contains("ClaudeChatComposer")), view);
@@ -626,7 +627,7 @@ public class FidelityTests
     public void Plan_mode_paints_the_send_button_with_the_accent()
     {
         var c = new ChatConversation();
-        c.Apply(new ClaudeVisualChat.Protocol.StatusChanged(null, "plan"));
+        c.Apply(new ClaudeCliProtocol.StatusChanged(null, "plan"));
         var (view, window) = OpenScene(c, height: 600);
         var composer = UiHelpers.Composer(view);
         UiHelpers.Input(view).Text = "go";
@@ -634,7 +635,7 @@ public class FidelityTests
         var send = composer.GetVisualDescendants().OfType<Button>().Single(b => b.Classes.Contains("ClaudeChatSend"));
         Assert.Same(Resource(view, "ClaudeChat.AccentFill"), send.Background);
 
-        c.Apply(new ClaudeVisualChat.Protocol.StatusChanged(null, "default"));
+        c.Apply(new ClaudeCliProtocol.StatusChanged(null, "default"));
         UiHelpers.Pump();
         Assert.Same(Resource(view, "ClaudeChat.SendBackground"), send.Background);
         window.Close();
@@ -653,14 +654,14 @@ public class FidelityTests
         var c = new ChatConversation
         {
             Clock = () => now,
-            AvailableModels = new[] { new ClaudeVisualChat.ChatModel("opus", "claude-opus-5-5", "Opus 5.5", "", new[] { "low", "high" }) },
+            AvailableModels = new[] { new ClaudeCliProtocol.ModelOption("opus", "claude-opus-5-5", "Opus 5.5", "", new[] { "low", "high" }) },
         };
-        c.Apply(new ClaudeVisualChat.Protocol.SessionStarted("s1", "opus", null, "default", "2.1.306"));
-        c.Apply(new ClaudeVisualChat.Protocol.SettingsApplied(null, "high", true));
-        c.Apply(new ClaudeVisualChat.Protocol.PromptCacheUsed(TimeSpan.FromMinutes(60), null));
-        c.Apply(new ClaudeVisualChat.Protocol.ContextUsageReported(new ContextUsage(700000, 1000000, 70, System.Array.Empty<ContextCategory>())));
+        c.Apply(new ClaudeCliProtocol.SessionStarted("s1", "opus", null, "default", "2.1.306"));
+        c.Apply(new ClaudeCliProtocol.SettingsApplied(null, "high", true));
+        c.Apply(new ClaudeCliProtocol.PromptCacheUsed(TimeSpan.FromMinutes(60), null));
+        c.Apply(new ClaudeCliProtocol.ContextUsageReported(new ContextUsage(700000, 1000000, 70, System.Array.Empty<ContextCategory>())));
         // an agent, so the agents chip shows (the extension's shows only once the map has one)
-        c.Apply(new ClaudeVisualChat.Protocol.AgentTaskStarted("t1", "toolu_1", "Look around", "general-purpose", true, 1, "local_agent"));
+        c.Apply(new ClaudeCliProtocol.AgentTaskStarted("t1", "toolu_1", "Look around", "general-purpose", true, 1, "local_agent"));
         c.RemoteControlStatus = ChatRemoteControlStatus.Connected;
         c.RemoteControlUrl = "https://claude.ai/code/session_1";
         c.BrowserStatus = ChatBrowserStatus.Connected;
@@ -717,7 +718,7 @@ public class FidelityTests
 
         // under 50 % used the ring is hidden and takes no room, like the other chips
         UiHelpers.Pump();
-        view.Conversation!.Apply(new ClaudeVisualChat.Protocol.ContextUsageReported(new ContextUsage(100, 1000, 10, System.Array.Empty<ContextCategory>())));
+        view.Conversation!.Apply(new ClaudeCliProtocol.ContextUsageReported(new ContextUsage(100, 1000, 10, System.Array.Empty<ContextCategory>())));
         UiHelpers.Pump();
         Near(slash.Right + 2, Of(composer.GetVisualDescendants().OfType<PromptCacheClock>().Single()).Left, "hidden ring: the clock follows /");
         Near(Of(composer.GetVisualDescendants().OfType<AgentsChip>().Single()).Right + 2 + 6, Of(composer.GetVisualDescendants().OfType<ModelChip>().Single()).Left, "the model chip still follows the agents chip");

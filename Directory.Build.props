@@ -6,6 +6,11 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
 
+  <!-- the version of the protocol library; a build against a package not yet released sets the property from outside -->
+  <PropertyGroup>
+    <ClaudeCliProtocolVersion Condition="'$(ClaudeCliProtocolVersion)' == ''">0.2.0</ClaudeCliProtocolVersion>
+  </PropertyGroup>
+
   <!-- on GitHub Actions: deterministic paths in the pdb, for the published package -->
   <PropertyGroup Condition="'$(GITHUB_ACTIONS)' == 'true'">
     <ContinuousIntegrationBuild>true</ContinuousIntegrationBuild>

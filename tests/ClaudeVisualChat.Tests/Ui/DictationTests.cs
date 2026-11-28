@@ -10,7 +10,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using ClaudeVisualChat.Controls;
-using ClaudeVisualChat.Protocol;
+using ClaudeCliProtocol;
 using Xunit;
 
 namespace ClaudeVisualChat.Tests.Ui;
@@ -531,7 +531,7 @@ public class DictationTests
     {
         var fake = new FakeDictation();
         var c = TouchSamples.Opus();
-        c.Commands = new[] { new ChatCommand("review", "Review the changes", "") };
+        c.Commands = new[] { new SlashCommand("review", "Review the changes", "") };
         var ui = Open(fake, c);
         ui.Tap();
         fake.Partial!.Report("the parser");

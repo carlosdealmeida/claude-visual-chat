@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using ClaudeCliProtocol;
 
 namespace ClaudeVisualChat;
 
@@ -19,11 +20,11 @@ internal static class ModelGroups
     /// <c>claude-</c> has none, and goes to the others. The <c>default</c> entry is in neither: it names a model that is also
     /// in the list.
     /// </summary>
-    internal static (IReadOnlyList<ChatModel> Main, IReadOnlyList<ChatModel> Others) Split(IReadOnlyList<ChatModel> models)
+    internal static (IReadOnlyList<ModelOption> Main, IReadOnlyList<ModelOption> Others) Split(IReadOnlyList<ModelOption> models)
     {
         if (models == null) throw new ArgumentNullException(nameof(models));
-        var main = new List<ChatModel>();
-        var others = new List<ChatModel>();
+        var main = new List<ModelOption>();
+        var others = new List<ModelOption>();
         var families = new HashSet<string>(StringComparer.Ordinal);
         foreach (var model in models)
         {

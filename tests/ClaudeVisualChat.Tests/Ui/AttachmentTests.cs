@@ -19,6 +19,7 @@ using ClaudeVisualChat.Controls;
 using ClaudeVisualChat.Imaging;
 using SkiaSharp;
 using Xunit;
+using ClaudeCliProtocol;
 
 namespace ClaudeVisualChat.Tests.Ui;
 
@@ -748,7 +749,7 @@ public class AttachmentTests
     private static void Ask(ChatConversation c, string id)
     {
         using var input = System.Text.Json.JsonDocument.Parse("{\"command\":\"ls\"}");
-        c.Apply(new ClaudeVisualChat.Protocol.PermissionRequested(id, "Bash", "Bash", null, "tool-" + id, input.RootElement.Clone(), null));
+        c.Apply(new ClaudeCliProtocol.PermissionRequested(id, "Bash", "Bash", null, "tool-" + id, input.RootElement.Clone(), null));
         UiHelpers.Pump();
     }
 

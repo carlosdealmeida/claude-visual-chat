@@ -9,6 +9,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using ClaudeVisualChat.Sample;
 using Xunit;
+using ClaudeCliProtocol;
 
 namespace ClaudeVisualChat.Tests;
 

@@ -1,11 +1,12 @@
 using System.Collections.Generic;
 using System.Text.Json;
 using Xunit;
-using ControlAcknowledged = ClaudeVisualChat.Protocol.ControlAcknowledged;
-using PermissionCancelled = ClaudeVisualChat.Protocol.PermissionCancelled;
-using PermissionRequested = ClaudeVisualChat.Protocol.PermissionRequested;
-using StatusChanged = ClaudeVisualChat.Protocol.StatusChanged;
-using TurnCompleted = ClaudeVisualChat.Protocol.TurnCompleted;
+using ClaudeCliProtocol;
+using ControlAcknowledged = ClaudeCliProtocol.ControlAcknowledged;
+using PermissionCancelled = ClaudeCliProtocol.PermissionCancelled;
+using PermissionRequested = ClaudeCliProtocol.PermissionRequested;
+using StatusChanged = ClaudeCliProtocol.StatusChanged;
+using TurnCompleted = ClaudeCliProtocol.TurnCompleted;
 
 namespace ClaudeVisualChat.Tests;
 

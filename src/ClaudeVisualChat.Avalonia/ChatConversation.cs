@@ -7,6 +7,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using ClaudeVisualChat.Imaging;
 using System.Text.Json;
+using ClaudeCliProtocol;
 using ClaudeVisualChat.Protocol;
 
 namespace ClaudeVisualChat;
@@ -91,9 +92,9 @@ public sealed class ChatConversation : ChatObservableObject
     private string? _fastModeState;
     private bool _ultrathinkAvailable;
     private string? _workingDirectory;
-    private IReadOnlyList<ChatCommand> _commands = Array.Empty<ChatCommand>();
+    private IReadOnlyList<SlashCommand> _commands = Array.Empty<SlashCommand>();
     private IReadOnlyList<string> _terminalCommands = Array.Empty<string>();
-    private IReadOnlyList<ChatModel>? _availableModels;
+    private IReadOnlyList<ModelOption>? _availableModels;
     private ChatPanel _shownPanel;
     private ContextUsage? _contextUsage;
     private UsageLimits? _usageLimits;
@@ -625,7 +626,7 @@ public sealed class ChatConversation : ChatObservableObject
     }
 
     /// <summary>The models the session offers; null until the claude tells. Also filled by <c>ModelsAvailable</c>.</summary>
-    public IReadOnlyList<ChatModel>? AvailableModels
+    public IReadOnlyList<ModelOption>? AvailableModels
     {
         get => _availableModels;
         set
@@ -639,7 +640,7 @@ public sealed class ChatConversation : ChatObservableObject
     /// model equals it, leaving out the <c>default</c> entry; then the same two tries with a trailing <c>[...]</c>
     /// suffix of the id stripped (<c>claude-opus-5-5[1m]</c>); null when none is.
     /// </summary>
-    public ChatModel? CurrentModel
+    public ModelOption? CurrentModel
     {
         get
         {
@@ -665,7 +666,7 @@ public sealed class ChatConversation : ChatObservableObject
     private static int ModelSuffixStart(string model) =>
         model.EndsWith("]", StringComparison.Ordinal) ? model.LastIndexOf('[') : -1;
 
-    private ChatModel? Find(string id)
+    private ModelOption? Find(string id)
     {
         foreach (var model in _availableModels!)
         {
@@ -704,12 +705,12 @@ public sealed class ChatConversation : ChatObservableObject
     }
 
     /// <summary>The commands the claude lists (its <c>initialize</c> answer); set by the host or by <c>CommandsAvailable</c>.</summary>
-    public IReadOnlyList<ChatCommand> Commands
+    public IReadOnlyList<SlashCommand> Commands
     {
         get => _commands;
         set
         {
-            if (SetField(ref _commands, value ?? Array.Empty<ChatCommand>())) OnPropertyChanged(nameof(PaletteCommands));
+            if (SetField(ref _commands, value ?? Array.Empty<SlashCommand>())) OnPropertyChanged(nameof(PaletteCommands));
         }
     }
 
@@ -730,11 +731,11 @@ public sealed class ChatConversation : ChatObservableObject
     /// What the palette lists: <see cref="Commands"/> without the terminal ones, plus the <see cref="LocalCommands"/>
     /// the claude did not list (with no description), by name.
     /// </summary>
-    public IReadOnlyList<ChatCommand> PaletteCommands
+    public IReadOnlyList<SlashCommand> PaletteCommands
     {
         get
         {
-            var list = new List<ChatCommand>();
+            var list = new List<SlashCommand>();
             var names = new HashSet<string>(StringComparer.Ordinal);
             foreach (var command in _commands)
             {
@@ -743,7 +744,7 @@ public sealed class ChatConversation : ChatObservableObject
             }
             foreach (var name in LocalCommandNames)
             {
-                if (names.Add(name)) list.Add(new ChatCommand(name, "", name == "copy" ? "[N]" : ""));
+                if (names.Add(name)) list.Add(new SlashCommand(name, "", name == "copy" ? "[N]" : ""));
             }
             return list;
         }

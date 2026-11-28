@@ -14,6 +14,7 @@ using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using ClaudeCliProtocol;
 
 namespace ClaudeVisualChat.Controls;
 
@@ -1127,7 +1128,7 @@ internal sealed class AgentMapPanel : Border
     /// An agent's model as the model chip names it: an offered model's name, else the family and version of a claude id
     /// ("claude-haiku-4-5-20251001" is "Haiku 4.5"), else an alias with a capital ("sonnet" is "Sonnet"), else the id.
     /// </summary>
-    internal static string? ModelName(string? id, IReadOnlyList<ChatModel>? models)
+    internal static string? ModelName(string? id, IReadOnlyList<ModelOption>? models)
     {
         if (string.IsNullOrEmpty(id)) return null;
         if (models != null)

@@ -10,7 +10,8 @@ using Avalonia.Media;
 using Avalonia.VisualTree;
 using ClaudeVisualChat.Controls;
 using Xunit;
-using SessionStarted = ClaudeVisualChat.Protocol.SessionStarted;
+using ClaudeCliProtocol;
+using SessionStarted = ClaudeCliProtocol.SessionStarted;
 
 namespace ClaudeVisualChat.Tests.Ui;
 
@@ -615,7 +616,7 @@ public class AgentMapUiTests
     [Fact]
     public void Nome_do_modelo_do_agente_vem_da_lista_quando_ela_tem()
     {
-        var models = new[] { new ChatModel("sonnet", "claude-sonnet-5-5", "Sonnet 5.5 (latest)", "", Array.Empty<string>()) };
+        var models = new[] { new ModelOption("sonnet", "claude-sonnet-5-5", "Sonnet 5.5 (latest)", "", Array.Empty<string>()) };
         Assert.Equal("Sonnet 5.5 (latest)", AgentMapPanel.ModelName("claude-sonnet-5-5", models));
         Assert.Equal("Sonnet 5.5 (latest)", AgentMapPanel.ModelName("sonnet", models));
         Assert.Null(AgentMapPanel.ModelName(null, models));

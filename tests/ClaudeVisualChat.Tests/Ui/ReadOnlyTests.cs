@@ -7,9 +7,10 @@ using Avalonia.Input;
 using Avalonia.VisualTree;
 using ClaudeVisualChat.Controls;
 using Xunit;
-using AssistantBlock = ClaudeVisualChat.Protocol.AssistantBlock;
-using PermissionRequested = ClaudeVisualChat.Protocol.PermissionRequested;
-using ToolUseBlock = ClaudeVisualChat.Protocol.ToolUseBlock;
+using ClaudeCliProtocol;
+using AssistantBlock = ClaudeCliProtocol.AssistantBlock;
+using PermissionRequested = ClaudeCliProtocol.PermissionRequested;
+using ToolUseBlock = ClaudeCliProtocol.ToolUseBlock;
 
 namespace ClaudeVisualChat.Tests.Ui;
 

@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using Avalonia.Controls;
 using Avalonia.Controls.Shapes;
+using ClaudeCliProtocol;
 
 namespace ClaudeVisualChat.Controls;
 

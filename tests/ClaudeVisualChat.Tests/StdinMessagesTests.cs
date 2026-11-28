@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using System.Text.Json;
+using ClaudeCliProtocol;
 using ClaudeVisualChat.Protocol;
 using Xunit;
 
@@ -315,5 +316,60 @@ public class StdinMessagesTests
         var tricky = new MessageSubmittedEventArgs(Tricky, new[] { png }) { InlinePastes = new[] { Tricky } };
         var line = Parse(StdinMessages.UserMessage(tricky));
         Assert.Equal(Tricky, line.GetProperty("inline_pastes")[0].GetString());
+    }
+
+    [Fact]
+    public void The_permission_answers_are_the_lines_they_always_were()
+    {
+        const string head = "{\"type\":\"control_response\",\"response\":{\"subtype\":\"success\",\"request_id\":\"req-7\",\"response\":";
+        const string input = "{\"file_path\":\"C:\\\\demo\\\\app\\\\a.txt\",\"content\":\"one\",\"replace_all\":false}";
+
+        Assert.Equal(head + "{\"behavior\":\"allow\",\"updatedInput\":" + input + "}}}",
+            StdinMessages.PermissionResponse(Answer(PermissionDecision.Allow)));
+        Assert.Equal(
+            head + "{\"behavior\":\"allow\",\"updatedInput\":" + input
+            + ",\"updatedPermissions\":[{\"type\":\"setMode\",\"mode\":\"acceptEdits\",\"destination\":\"session\"}]}}}",
+            StdinMessages.PermissionResponse(Answer(PermissionDecision.AllowAlways)));
+        // suggestions that are not a list are not sent back
+        Assert.Equal(head + "{\"behavior\":\"allow\",\"updatedInput\":" + input + "}}}",
+            StdinMessages.PermissionResponse(Answer(PermissionDecision.AllowAlways, suggestions: "{\"type\":\"setMode\"}")));
+        // a request that came without an input sends an empty one back
+        var bare = new PermissionAnsweredEventArgs(
+            new PendingPermission("req-7", "Write", "Write", null, null, "", default, null), PermissionDecision.Allow, null);
+        Assert.Equal(head + "{\"behavior\":\"allow\",\"updatedInput\":{}}}}", StdinMessages.PermissionResponse(bare));
+        // a refusal with a blank message says the default one, and one with a message says it
+        Assert.Equal(head + "{\"behavior\":\"deny\",\"message\":\"The user denied this tool use.\"}}}",
+            StdinMessages.PermissionResponse(Answer(PermissionDecision.Deny, "  ")));
+        Assert.Equal(head + "{\"behavior\":\"deny\",\"message\":\"not this file\"}}}",
+            StdinMessages.PermissionResponse(Answer(PermissionDecision.Deny, "not this file")));
+        Assert.Equal("The user denied this tool use.", StdinMessages.DefaultDenyMessage);
+    }
+
+    [Fact]
+    public void A_null_argument_is_named_in_the_exception()
+    {
+        Assert.Equal("requestId", Assert.Throws<ArgumentNullException>(() => StdinMessages.SetModel(null!, "opus")).ParamName);
+        Assert.Equal("requestId", Assert.Throws<ArgumentNullException>(() => StdinMessages.Interrupt(null!)).ParamName);
+        Assert.Equal("requestId", Assert.Throws<ArgumentNullException>(() => StdinMessages.ApplyEffort(null!, "high")).ParamName);
+        Assert.Equal("requestId", Assert.Throws<ArgumentNullException>(() => StdinMessages.GetTaskOutput(null!, "t1")).ParamName);
+        Assert.Equal("requestId", Assert.Throws<ArgumentNullException>(() => StdinMessages.StopTask(null!, "t1")).ParamName);
+        Assert.Equal("taskId", Assert.Throws<ArgumentNullException>(() => StdinMessages.GetTaskOutput("r1", null!)).ParamName);
+        Assert.Equal("taskId", Assert.Throws<ArgumentNullException>(() => StdinMessages.StopTask("r1", null!)).ParamName);
+        Assert.Equal("text", Assert.Throws<ArgumentNullException>(() => StdinMessages.UserMessage((string)null!)).ParamName);
+        Assert.Equal("e", Assert.Throws<ArgumentNullException>(() => StdinMessages.UserMessage((MessageSubmittedEventArgs)null!)).ParamName);
+        Assert.Equal("e", Assert.Throws<ArgumentNullException>(() => StdinMessages.PermissionResponse(null!)).ParamName);
+    }
+
+    [Fact]
+    public void The_other_control_requests_are_the_lines_they_always_were()
+    {
+        const string head = "{\"type\":\"control_request\",\"request_id\":\"r1\",\"request\":";
+        Assert.Equal(head + "{\"subtype\":\"apply_flag_settings\",\"settings\":{\"effortLevel\":\"high\"}}}", StdinMessages.ApplyEffort("r1", "high"));
+        Assert.Equal(head + "{\"subtype\":\"apply_flag_settings\",\"settings\":{\"effortLevel\":null}}}", StdinMessages.ApplyEffort("r1", null));
+        Assert.Equal(head + "{\"subtype\":\"get_settings\"}}", StdinMessages.GetSettings("r1"));
+        Assert.Equal(head + "{\"subtype\":\"get_context_usage\"}}", StdinMessages.GetContextUsage("r1"));
+        Assert.Equal(head + "{\"subtype\":\"remote_control\",\"enabled\":true}}", StdinMessages.RemoteControl("r1", true));
+        Assert.Equal(head + "{\"subtype\":\"remote_control\",\"enabled\":false}}", StdinMessages.RemoteControl("r1", false));
+        Assert.Equal(head + "{\"subtype\":\"get_chrome_dialog\"}}", StdinMessages.GetChromeStatus("r1"));
     }
 }

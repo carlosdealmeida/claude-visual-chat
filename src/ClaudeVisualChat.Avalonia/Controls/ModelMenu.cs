@@ -9,6 +9,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Threading;
+using ClaudeCliProtocol;
 
 namespace ClaudeVisualChat.Controls;
 
@@ -230,7 +231,7 @@ internal sealed class ModelMenu : ChatMenuPopup
     private readonly TextBlock _effortLevel = new TextBlock();
     private readonly EffortSlider _slider = new EffortSlider();
     private readonly List<Border> _rows = new List<Border>();
-    private IReadOnlyList<ChatModel> _shown = Array.Empty<ChatModel>();
+    private IReadOnlyList<ModelOption> _shown = Array.Empty<ModelOption>();
     private ChatConversation? _conversation;
     private ChatConversation? _tracked;
     private bool _attached;
@@ -386,7 +387,7 @@ internal sealed class ModelMenu : ChatMenuPopup
         var strings = Strings;
         var conversation = _tracked;
         var current = conversation?.CurrentModel;
-        _shown = conversation?.AvailableModels ?? Array.Empty<ChatModel>();
+        _shown = conversation?.AvailableModels ?? Array.Empty<ModelOption>();
         _header.Text = strings.SelectModel;
         _models.Children.Clear();
         _rows.Clear();
@@ -407,7 +408,7 @@ internal sealed class ModelMenu : ChatMenuPopup
         }
     }
 
-    private Border Row(ChatModel model, int index, bool current)
+    private Border Row(ModelOption model, int index, bool current)
     {
         var name = new TextBlock { Text = model.DisplayName };
         name.Classes.Add("ClaudeChatModelLabel");
@@ -457,7 +458,7 @@ internal sealed class ModelMenu : ChatMenuPopup
 
     private string? ShownEffort => _tracked == null ? null : LevelShown(_tracked);
 
-    private void Pick(ChatModel model)
+    private void Pick(ModelOption model)
     {
         var conversation = _tracked;
         IsOpen = false;

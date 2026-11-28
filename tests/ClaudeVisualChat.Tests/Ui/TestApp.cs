@@ -4,6 +4,7 @@ using Avalonia.Headless;
 using Avalonia.Logging;
 using Avalonia.Styling;
 using Avalonia.Themes.Fluent;
+using ClaudeCliProtocol;
 
 [assembly: AvaloniaTestApplication(typeof(ClaudeVisualChat.Tests.Ui.TestApp))]
 

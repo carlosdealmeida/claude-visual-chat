@@ -1,15 +1,8 @@
 using System;
 using System.Collections.Generic;
+using ClaudeCliProtocol;
 
 namespace ClaudeVisualChat;
-
-/// <summary>The user's answer to a permission request.</summary>
-public enum PermissionDecision
-{
-    Allow,
-    AllowAlways,
-    Deny,
-}
 
 public sealed class PermissionAnsweredEventArgs : EventArgs
 {
@@ -63,7 +56,7 @@ public sealed class MessageSubmittedEventArgs : EventArgs
     /// The files sent with the message; empty when there are none. The host sends each one to the claude's machine,
     /// setting <see cref="ChatFile.Progress"/> as it goes and <see cref="ChatFile.RemotePath"/> when done (both on the
     /// UI thread: post them from an upload worker), then sends
-    /// the text followed by one <see cref="Protocol.AttachedFileLine.Format"/> line per file; when that fails, it
+    /// the text followed by one <see cref="AttachedFileLine.Format"/> line per file; when that fails, it
     /// gives the message back with <see cref="ChatConversation.UndoSubmit"/>, and the files go back to the reply box.
     /// </summary>
     public IReadOnlyList<ChatFile> Files { get; }

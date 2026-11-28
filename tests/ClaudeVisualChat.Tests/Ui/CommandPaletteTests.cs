@@ -13,7 +13,7 @@ using Avalonia.VisualTree;
 using System.Text.Json;
 using ClaudeVisualChat.Controls;
 using ClaudeVisualChat.Imaging;
-using ClaudeVisualChat.Protocol;
+using ClaudeCliProtocol;
 using Xunit;
 
 namespace ClaudeVisualChat.Tests.Ui;
@@ -82,13 +82,13 @@ public class CommandPaletteTests
         }
     }
 
-    private static ChatConversation WithCommands(params ChatCommand[] commands) =>
+    private static ChatConversation WithCommands(params SlashCommand[] commands) =>
         new ChatConversation { Commands = commands };
 
     private static Opened Open(ChatConversation? conversation = null) => new Opened(conversation ?? WithCommands(
-        new ChatCommand("compact", "Clear the history but keep a summary", ""),
-        new ChatCommand("hello", "Say hello", "[name]"),
-        new ChatCommand("help", "Show help", "")));
+        new SlashCommand("compact", "Clear the history but keep a summary", ""),
+        new SlashCommand("hello", "Say hello", "[name]"),
+        new SlashCommand("help", "Show help", "")));
 
     // ---- the brief ----
 
@@ -252,11 +252,11 @@ public class CommandPaletteTests
     public void Filter_ranks_exact_then_prefix_then_contains()
     {
         var ui = Open(WithCommands(
-            new ChatCommand("review", "Review the code of a pull request", ""),
-            new ChatCommand("account", "Show the account", ""),
-            new ChatCommand("compact", "Free the context at a low cost", ""),
-            new ChatCommand("context", "Show the context window", ""),
-            new ChatCommand("cost", "Show the cost of the session", "")));
+            new SlashCommand("review", "Review the code of a pull request", ""),
+            new SlashCommand("account", "Show the account", ""),
+            new SlashCommand("compact", "Free the context at a low cost", ""),
+            new SlashCommand("context", "Show the context window", ""),
+            new SlashCommand("cost", "Show the cost of the session", "")));
 
         ui.Slash("co");
         // the names that start with it, alphabetically; then the names that have it; then the descriptions
@@ -327,7 +327,7 @@ public class CommandPaletteTests
     [AvaloniaFact]
     public void Texts_follow_the_strings()
     {
-        var c = WithCommands(new ChatCommand("hello", "", ""));
+        var c = WithCommands(new SlashCommand("hello", "", ""));
         var ui = Open(c);
         ui.View.Strings = ChatStrings.PortugueseBrazil;
         UiHelpers.Pump();
@@ -494,7 +494,7 @@ public class CommandPaletteTests
     private static ChatConversation Complete()
     {
         var c = TouchSamples.Opus();
-        c.Commands = new[] { new ChatCommand("review", "Review a pull request", "<pr>") };
+        c.Commands = new[] { new SlashCommand("review", "Review a pull request", "<pr>") };
         c.LinkRequested += (_, _) => { };
         return c;
     }
@@ -771,7 +771,7 @@ public class CommandPaletteTests
     public void Slash_commands_are_in_alphabetical_order_without_a_filter_and_the_filter_ranks_inside_its_groups()
     {
         var ui = Open(WithCommands(
-            new ChatCommand("zeta", "Last", ""), new ChatCommand("Alpha", "First", ""), new ChatCommand("beta", "Second", "")));
+            new SlashCommand("zeta", "Last", ""), new SlashCommand("Alpha", "First", ""), new SlashCommand("beta", "Second", "")));
         ui.Type("/");
         // no culture of the machine decides: the names, ignoring the case, then as written
         Assert.Equal(new[] { "/Alpha", "/bashes", "/beta", "/chrome", "/context", "/copy", "/rc", "/remote-control", "/tasks", "/usage", "/zeta" }, ui.Commands);
