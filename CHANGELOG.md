@@ -11,6 +11,10 @@ All notable changes to this project are written here. The format follows
   loop detected". A row kept for reuse answered the list's first measure with the height of the item it showed before,
   so the rows above it were placed wrong, moved on the next pass, and the scroll viewer moved the list to keep its anchor
   in place, again and again. A kept row now measures its new item at once.
+- Scrolling a long conversation in the touch layout after tapping a tool call's command no longer hangs the app. The
+  focus the tapped command took went with its row when the list gave the row to another call, to that call's command,
+  every frame of the scroll, so the keyboard was hidden again each frame and Android closed the app as not responding.
+  The focus now stays with its call: a row given to another call lets it go.
 
 ## [0.11.1] - 2026-11-27
 

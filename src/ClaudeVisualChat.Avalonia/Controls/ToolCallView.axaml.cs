@@ -588,10 +588,16 @@ internal partial class ToolCallView : UserControl
 
     // ---- the body ----
 
+    /// <summary>The call the body was last built for: its focus is given back only to a body drawn again for the same call.</summary>
+    private ToolCallItem? _bodyFor;
+
     private void UpdateBody()
     {
-        // a short text drawn again that has not been measured yet still waits for the focus it had
-        var focused = FocusedContent() ?? _awaitingFocus?.Content.Tag as string;
+        // a short text drawn again that has not been measured yet still waits for the focus it had; a row the list gives to another
+        // call lets the focus go with the old body (taken back by the new call's box, it followed the row down the list, every frame
+        // of a phone's fling)
+        var focused = ReferenceEquals(_bodyFor, _item) ? FocusedContent() ?? _awaitingFocus?.Content.Tag as string : null;
+        _bodyFor = _item;
         _awaitingFocus = null;
         _shortCells.Clear();
         _generation++;

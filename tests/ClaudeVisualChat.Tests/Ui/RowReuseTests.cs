@@ -259,6 +259,47 @@ public class RowReuseTests
         Assert.True(checkedOpen > 0 && checkedCut > 0);
     }
 
+    [AvaloniaFact]
+    public void The_focus_in_a_row_stays_with_its_call_and_does_not_follow_the_reused_row()
+    {
+        // a press on a cut command gives it the focus; scrolling hands its row to other calls, and the focus went with the row to
+        // each one, every frame of a phone's fling (the keyboard was hidden again each time, until Android killed the app)
+        var c = new ChatConversation();
+        for (var i = 0; i < 30; i++)
+        {
+            c.Items.Add(new UserMessageItem("Question " + i));
+            c.Items.Add(new ToolCallItem
+            {
+                Name = "Bash",
+                Status = ToolStatus.Succeeded,
+                ToolUseId = "t" + i,
+                Input = J("{\"command\":\"echo " + i + " " + new string('a', 190) + "\"}"),
+                ResultText = "ok",
+            });
+        }
+        var view = UiHelpers.TouchView(c);
+        var window = UiHelpers.ShowPhone(view);
+        var first = Shown(view).First(s => s.Content is ToolCallItem);
+        var pressed = (ToolCallItem)first.Content!;
+        var cell = first.Child!.GetVisualDescendants().OfType<Border>().First(b => b.Classes.Contains("ClaudeChatToolContent"));
+        Assert.True(cell.Focus(Avalonia.Input.NavigationMethod.Pointer)); // (the premise: the cut command takes the focus)
+        var focusManager = window.FocusManager!;
+        var scroller = UiHelpers.Scroller(view);
+        var changes = 0;
+        object? last = focusManager.GetFocusedElement();
+        for (var y = 0.0; y <= 4000; y += 90)
+        {
+            scroller.Offset = new Vector(0, y);
+            UiHelpers.Pump();
+            var now = focusManager.GetFocusedElement();
+            if (!ReferenceEquals(now, last)) changes++;
+            last = now;
+            if (now is Visual focused && focused.FindAncestorOfType<ToolCallView>() is { } row)
+                Assert.Same(pressed, row.DataContext);
+        }
+        Assert.InRange(changes, 0, 1); // at most the one loss, when its row went to another call
+    }
+
     // ---- the row of a running command (0.8.0) ----
 
     private static JsonElement J(string json)
