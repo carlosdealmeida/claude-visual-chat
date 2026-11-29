@@ -321,6 +321,7 @@ comandos são os que o claude lista na resposta do `initialize` (o pedido de con
 rápido): passe essa resposta ao `AppendLine` ou defina-os você mesmo.
 
 ```csharp
+// SlashCommand fica no pacote do protocolo: using ClaudeCliProtocol;
 conversation.Commands = new[] { new SlashCommand("review", "Revisar um pull request", "<pr>") };
 ```
 
@@ -381,6 +382,7 @@ A barra mostra um chip com o modelo e o effort (**Opus 5.5 High**). Ele abre um 
 deslizante com os níveis de effort que o modelo escolhido aceita. Os modelos vêm da conversa (não da view):
 
 ```csharp
+// ModelOption fica no pacote do protocolo: using ClaudeCliProtocol;
 conversation.AvailableModels = new[]
 {
     new ModelOption("opus", "claude-opus-5-5", "Opus 5.5", "Para trabalho complexo e o dia a dia",

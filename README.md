@@ -316,6 +316,7 @@ claude lists in its `initialize` answer (the control request your app sent in th
 `AppendLine`, or set them yourself.
 
 ```csharp
+// SlashCommand is in the protocol package: using ClaudeCliProtocol;
 conversation.Commands = new[] { new SlashCommand("review", "Review a pull request", "<pr>") };
 ```
 
@@ -374,6 +375,7 @@ The bar shows a chip with the model and its effort (**Opus 5.5 High**). It opens
 for the effort levels the chosen model takes. The models come from the conversation (not from the view):
 
 ```csharp
+// ModelOption is in the protocol package: using ClaudeCliProtocol;
 conversation.AvailableModels = new[]
 {
     new ModelOption("opus", "claude-opus-5-5", "Opus 5.5", "For complex work and everyday tasks",

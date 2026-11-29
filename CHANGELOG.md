@@ -14,7 +14,7 @@ All notable changes to this project are written here. The format follows
 
   | In 0.11 | In 0.12 |
   |---|---|
-  | `using ClaudeVisualChat.Protocol;` for the events, the content blocks, `StreamJsonParser`, `TranscriptParser`, `AnsiText`, `AttachedFileLine` | `using ClaudeCliProtocol;` |
+  | `using ClaudeVisualChat.Protocol;` for the events and what they carry (`MessageOrigin`, `DeltaKind`, `BackgroundTaskEntry`…), the content blocks, `StreamJsonParser`, `TranscriptParser`, `AnsiText`, `AttachedFileLine` | `using ClaudeCliProtocol;` |
   | `ChatCommand` | `SlashCommand` |
   | `ChatModel` | `ModelOption` |
   | `ClaudeVisualChat.PermissionDecision`, `ClaudeVisualChat.AdvisorOutcome` | the same names, in `ClaudeCliProtocol` |

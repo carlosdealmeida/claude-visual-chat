@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Reflection;
 using Xunit;
@@ -17,13 +19,32 @@ public class PublicApiTests
     /// <summary>The public types a host sees: the ones of this library and the ones of the protocol package it brings.</summary>
     private static System.Type[] PublicTypes() => Library.GetExportedTypes().Concat(ProtocolLibrary.GetExportedTypes()).ToArray();
 
+    /// <summary>
+    /// The names of the public types of every Avalonia assembly an app gets with the library: the ones beside the tests,
+    /// but for the headless ones, which only the tests use.
+    /// </summary>
+    private static HashSet<string> AvaloniaTypeNames()
+    {
+        var files = Directory.GetFiles(AppContext.BaseDirectory, "Avalonia*.dll")
+            .Where(f => !Path.GetFileName(f).StartsWith("Avalonia.Headless", StringComparison.Ordinal))
+            .ToArray();
+        var read = files.Select(f => Path.GetFileNameWithoutExtension(f)).ToList();
+        Assert.Contains("Avalonia.Base", read);
+        Assert.Contains("Avalonia.Controls", read);
+        Assert.Contains("Avalonia.Markup.Xaml", read);
+        Assert.Contains("Avalonia.Skia", read);
+        // CompiledAvaloniaXaml holds what the XAML compiler writes into every assembly that has XAML (!XamlLoader,
+        // !AvaloniaResources), this library included: names no source file can spell
+        return files.SelectMany(f => Assembly.LoadFrom(f).GetExportedTypes())
+            .Where(t => t.Namespace != "CompiledAvaloniaXaml")
+            .Select(t => t.Name)
+            .ToHashSet();
+    }
+
     [Fact]
     public void No_public_type_shares_its_name_with_an_avalonia_type()
     {
-        var avalonia = typeof(Avalonia.Controls.Control).Assembly.GetExportedTypes()
-            .Concat(typeof(Avalonia.AvaloniaObject).Assembly.GetExportedTypes())
-            .Select(t => t.Name)
-            .ToHashSet();
+        var avalonia = AvaloniaTypeNames();
         var clashes = Library.GetExportedTypes().Where(t => avalonia.Contains(t.Name)).Select(t => t.FullName).ToList();
         Assert.Empty(clashes);
     }
@@ -51,10 +72,7 @@ public class PublicApiTests
     public void No_protocol_type_shares_its_name_with_an_avalonia_type()
     {
         // the same, for the files of a host that import Avalonia and the protocol package
-        var avalonia = typeof(Avalonia.Controls.Control).Assembly.GetExportedTypes()
-            .Concat(typeof(Avalonia.AvaloniaObject).Assembly.GetExportedTypes())
-            .Select(t => t.Name)
-            .ToHashSet();
+        var avalonia = AvaloniaTypeNames();
         Assert.Empty(ProtocolLibrary.GetExportedTypes().Where(t => !t.IsNested && avalonia.Contains(t.Name)).Select(t => t.FullName));
     }
 
