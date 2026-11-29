@@ -190,6 +190,9 @@ internal partial class ChatComposer : UserControl
         MicButton.AddHandler(PointerPressedEvent, (_, _) => _boxHadFocusAtPress = Input.IsFocused, RoutingStrategies.Tunnel, true);
         MicButton.AddHandler(PointerCaptureLostEvent, (_, _) => _boxHadFocusAtPress = null, RoutingStrategies.Direct, true);
         MicButton.Click += OnMicClick;
+        // the same finger closes the on-screen keyboard, and the bar goes down from under it before it lifts: the tap still counts
+        foreach (var button in new Button[] { TouchAddButton, TouchModelChip, MicButton, TouchSend, TouchStop }) ShiftedTap.Attach(button);
+        WholeTextInputClient.Attach(Input, () => WholeTextForInputMethod);
         ModePicker.SelectionChanged += OnModePicked;
         Palette.PlacementTarget = Box;
         Palette.Opener = CommandsButton;
@@ -327,6 +330,12 @@ internal partial class ChatComposer : UserControl
         IsEmpty && (_conversation == null || (_conversation.Attachments.Count == 0 && _conversation.Files.Count == 0));
 
     internal bool FocusInput() => Input.Focus();
+
+    /// <summary>
+    /// The keyboard is told the whole text of the box and where the selection is in it, not the text of the visual line of the
+    /// caret, which is what the text box of Avalonia 11.0 tells. On by itself on Android.
+    /// </summary>
+    internal bool WholeTextForInputMethod { get; set; } = WholeTextInputClient.IsNeeded;
 
     /// <summary>
     /// Opens the command palette with its filter field, or closes it: what the / button does, and what the "Commands" row of the
@@ -624,7 +633,9 @@ internal partial class ChatComposer : UserControl
     private void OnSendClick(object? sender, RoutedEventArgs e)
     {
         Send();
-        Input.Focus();
+        // on the desktop the box is ready for the next message. In the touch layout the keyboard stays with the button:
+        // the box taking it back would raise the on-screen keyboard over the answer the person is about to read
+        if (!IsTouch) Input.Focus();
     }
 
     private void OnStopClick(object? sender, RoutedEventArgs e) => _tracked?.Stop();

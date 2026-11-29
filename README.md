@@ -862,7 +862,11 @@ What changes:
   or stop while Claude works. Enter breaks the line, and Ctrl or Cmd+Enter sends. The placeholder stays "Type / for
   commands". The **/** button, the Remote Control chip and the mode picker are not in the bar: the **+** sheet has them.
   The touch layout does not draw the cache clock. The model pill ends in an ellipsis, the level first, when the bar
-  leaves it less room than its name and level need.
+  leaves it less room than its name and level need. Send does not give the keyboard back to the box: the on-screen
+  keyboard would rise over the answer. A finger on a button of the bar closes that keyboard as it comes down, and
+  the bar goes down from under it; the tap counts all the same when the finger lifts where it came down. On
+  Android the keyboard is told the whole text of the box, not the line the caret is on (what the text box of
+  Avalonia 11.0 tells), so a word that wraps while it is typed keeps its letters.
 - **Sheets.** The model pill, the **+** and the context ring each open a sheet that rises from the bottom of the view.
   The ✕, Esc or a tap on the veil over the rest of the view closes it, and a page inside a sheet has a back arrow.
   - *Select model*: the models, each with its description (`ChatStrings.ModelDescriptions` translates the claude's) and

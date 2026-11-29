@@ -374,10 +374,10 @@ public class ComposerTouchTests
         input.Text = "hello";
         UiHelpers.Pump();
         Assert.True(send.IsEnabled);
-        UiHelpers.Click(window, send);                                    // sends and keeps the keyboard in the box
+        UiHelpers.Click(window, send);                                    // sends, and the box does not take the keyboard back
         Assert.Equal(new[] { "hello" }, sent);
         Assert.Equal("", input.Text);
-        Assert.Same(input, UiHelpers.Focused(window));
+        Assert.NotSame(input, UiHelpers.Focused(window));                 // the on-screen keyboard would rise over the answer
 
         Assert.True(c.IsBusy);                                            // Claude works: stop alone while nothing is written
         Assert.True(stop.IsEffectivelyVisible);

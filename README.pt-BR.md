@@ -876,7 +876,11 @@ O que muda:
   microfone (veja abaixo) e enviar, ou parar enquanto o Claude trabalha. Enter quebra a linha e Ctrl ou Cmd+Enter envia.
   O placeholder continua "Digite / para ver os comandos". O botão **/**, o chip do Remote Control e o seletor de modo
   não estão na barra: a folha do **+** tem os três. O layout de toque não desenha o relógio do cache. A pílula do modelo
-  termina em reticências, o nível primeiro, quando a barra deixa menos espaço do que o nome e o nível pedem.
+  termina em reticências, o nível primeiro, quando a barra deixa menos espaço do que o nome e o nível pedem. Enviar não
+  devolve o teclado à caixa: o teclado da tela subiria sobre a resposta. Um dedo num botão da barra fecha esse teclado
+  ao encostar, e a barra desce de baixo dele; o toque vale assim mesmo quando o dedo sai de onde encostou. No Android o
+  teclado recebe o texto inteiro da caixa, não a linha em que o cursor está (que é o que a caixa de texto do Avalonia
+  11.0 informa), e uma palavra que quebra de linha enquanto é digitada fica com as letras dela.
 - **Folhas.** A pílula do modelo, o **+** e o anel de contexto abrem, cada um, uma folha que sobe da base da view. O ✕,
   o Esc ou um toque no véu sobre o resto da view a fecha, e uma página dentro da folha tem uma seta de voltar.
   - *Selecionar modelo*: os modelos, cada um com a sua descrição (o `ChatStrings.ModelDescriptions` traduz as do

@@ -63,6 +63,7 @@ internal sealed class FeedbackDialog : Border
         Field.Classes.Add("ClaudeChatFeedbackField");
         Field.AcceptsReturn = true;
         Field.TextWrapping = Avalonia.Media.TextWrapping.Wrap;
+        WholeTextInputClient.Attach(Field); // it wraps: see there
         Field.MaxLength = ChatConversation.MaxFeedbackLength; // what goes to the host stops there anyway
         Field.AddHandler(KeyDownEvent, OnFieldKeyDown, RoutingStrategies.Tunnel);
 

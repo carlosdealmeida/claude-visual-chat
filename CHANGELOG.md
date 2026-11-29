@@ -3,6 +3,26 @@
 All notable changes to this project are written here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.12.1] - Unreleased
+
+### Fixed
+
+- **Letters no longer go missing, or come twice, when a word wraps to the next line of the reply box on Android.**
+  The keyboard of a phone writes a word while it is typed and replaces it at each letter, by where the word is in
+  the text it was told. The text box of Avalonia 11.0 tells it the text of the visual line the caret is on, with
+  the positions counted from that line: when the word wraps, both change under the keyboard ("lerem" came out as
+  "em"). On Android the reply box now tells the whole text and positions in it. Other systems are as they were.
+- **A tap on send, stop, the microphone, + or the model pill counts when the on-screen keyboard closes under it.**
+  The finger takes the keyboard from the box as it comes down; the keyboard closes, the window grows and the bar
+  goes down before the finger lifts, so the button saw a finger that slid off and nothing was sent. The tap now
+  counts when the finger lifts where it came down. A finger that moves away still cancels.
+
+### Changed
+
+- **In the touch layout, send no longer gives the keyboard back to the reply box.** It raised the on-screen
+  keyboard over the answer after every message. The desktop layout still does, so the next message can be typed
+  at once; Ctrl or Cmd+Enter, which never leaves the box, is as it was in both.
+
 ## [0.12.0] - 2026-11-29
 
 ### Changed

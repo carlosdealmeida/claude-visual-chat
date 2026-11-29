@@ -55,6 +55,7 @@ internal sealed class PlanCommentBox : Panel
         _field.Classes.Add("ClaudeChatPlanCommentField");
         _field.AcceptsReturn = true;
         _field.TextWrapping = Avalonia.Media.TextWrapping.Wrap;
+        WholeTextInputClient.Attach(_field); // it wraps: see there
         _field.AddHandler(KeyDownEvent, OnFieldKeyDown, RoutingStrategies.Tunnel);
         _field.PropertyChanged += (_, e) =>
         {
