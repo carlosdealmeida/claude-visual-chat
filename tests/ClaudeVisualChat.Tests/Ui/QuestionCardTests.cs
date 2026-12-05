@@ -224,6 +224,73 @@ public class QuestionCardTests
 
         UiHelpers.Click(ui.Window, ui.TabOf("Database"));                              // back, the choice is there
         Assert.True(ui.Option("SQLite").IsChecked);
+
+        // after the pause the timer runs only for an advance: a click on a single choice starts it...
+        clock.Advance(500);
+        ui.Prompt.Tick();
+        Assert.False(ui.Prompt.IsTicking);
+        UiHelpers.Click(ui.Window, ui.Option("MySQL"));
+        Assert.True(ui.Card.NeedsTicks);
+        Assert.True(ui.Prompt.IsTicking);
+        clock.Advance(300);
+        ui.Prompt.Tick();
+        UiHelpers.Pump();
+        Assert.Equal(1, ui.Tab);
+        Assert.False(ui.Prompt.IsTicking);
+
+        // ...and so does Enter on the chosen option
+        UiHelpers.Click(ui.Window, ui.TabOf("Database"));
+        ui.Option("MySQL").Focus(NavigationMethod.Tab);
+        UiHelpers.Press(ui.Window, Key.Enter);
+        Assert.True(ui.Card.NeedsTicks);
+        Assert.True(ui.Prompt.IsTicking);
+        clock.Advance(300);
+        ui.Prompt.Tick();
+        UiHelpers.Pump();
+        Assert.Equal(1, ui.Tab);
+        Assert.False(ui.Prompt.IsTicking);
+        Assert.Empty(ui.Answers);
+        ui.Window.Close();
+    }
+
+    [AvaloniaFact]
+    public void An_advance_on_its_way_is_dropped_when_the_view_goes_read_only_or_leaves_the_window()
+    {
+        var clock = new ManualClock();
+        var c = new ChatConversation();
+        var ui = Open(c, clock);
+        c.Apply(Asked("q1"));
+        UiHelpers.Pump();
+
+        void Stayed(string label, string when)
+        {
+            clock.Advance(300);                                                        // the advance would be due by now
+            ui.Prompt.Tick();
+            UiHelpers.Pump();
+            Assert.Equal(0, ui.Tab);                                                   // the card is back on the tab it showed
+            Assert.Contains(FirstQuestion, ui.Texts);
+            Assert.True(ui.Option(label).IsChecked, when);                             // with the choice
+            Assert.False(ui.Card.NeedsTicks, when);
+        }
+
+        UiHelpers.Click(ui.Window, ui.Option("SQLite"));                               // on its way...
+        Assert.True(ui.Card.NeedsTicks);
+        ui.View.IsReadOnly = true;                                                     // ...when the view goes read-only
+        UiHelpers.Pump();
+        clock.Advance(300);
+        ui.Prompt.Tick();                                                              // the frame's timer runs on, the card hidden
+        ui.View.IsReadOnly = false;
+        UiHelpers.Pump();
+        Stayed("SQLite", "after read-only");
+
+        UiHelpers.Click(ui.Window, ui.Option("MySQL"));                                // on its way...
+        Assert.True(ui.Card.NeedsTicks);
+        ui.Window.Content = null;                                                      // ...when the view leaves the window
+        UiHelpers.Pump();
+        ui.Window.Content = ui.View;
+        UiHelpers.Pump();
+        Stayed("MySQL", "after leaving the window");
+        Assert.Empty(ui.Answers);
         ui.Window.Close();
     }
 
@@ -865,20 +932,24 @@ public class QuestionCardTests
         c.AnswerPermission(c.CurrentPermission!, PermissionDecision.Deny, null);       // the question comes on screen
         UiHelpers.Pump();
         Assert.True(ui.Prompt.ShowsQuestion);
-        Assert.Same(yes, UiHelpers.Focused(ui.Window));                                // Avalonia leaves the keyboard on it, hidden
+        Assert.Same(ui.Option("PostgreSQL"), UiHelpers.Focused(ui.Window));            // the keyboard leaves the hidden "Yes" for the card
         ui.Answers.Clear();
 
-        // neither its Enter, nor a digit, nor Esc answers the question
-        UiHelpers.Press(ui.Window, Avalonia.Input.Key.Enter);
-        UiHelpers.Press(ui.Window, Avalonia.Input.Key.D1);
-        UiHelpers.Press(ui.Window, Avalonia.Input.Key.Escape);
+        // the digits of the permission card answer nothing, "1" sends only answers there are, and Enter chooses the option it is on
+        UiHelpers.Press(ui.Window, Key.D2);
+        UiHelpers.Press(ui.Window, Key.D3);
+        UiHelpers.Press(ui.Window, Key.D1);
+        UiHelpers.Press(ui.Window, Key.Enter);
         Assert.Empty(ui.Answers);
-        UiHelpers.Click(ui.Window, ui.Option("SQLite"));
-        UiHelpers.Press(ui.Window, Avalonia.Input.Key.D1);                             // nor a digit on its own options
-        UiHelpers.Press(ui.Window, Avalonia.Input.Key.Escape);
-
-        Assert.Empty(ui.Answers);
+        Assert.Equal(new[] { "PostgreSQL" }, ui.Card.Draft!.Chosen(0));
         Assert.Equal("q1", c.CurrentPermission!.RequestId);
+
+        // and Esc declines the question as its × does, not with the permission card's "No"
+        UiHelpers.Press(ui.Window, Key.Escape);
+        var answer = Assert.Single(ui.Answers);
+        Assert.Equal("q1", answer.Request.RequestId);
+        Assert.Equal(PermissionDecision.Deny, answer.Decision);
+        Assert.Equal(AskUserQuestion.DeclineMessage, answer.Message);
         ui.Window.Close();
     }
 }

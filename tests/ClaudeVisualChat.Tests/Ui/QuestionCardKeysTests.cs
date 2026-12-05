@@ -1,0 +1,981 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json;
+using Avalonia.Automation;
+using Avalonia.Automation.Peers;
+using Avalonia.Automation.Provider;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.VisualTree;
+using ClaudeVisualChat.Controls;
+using Xunit;
+using ClaudeCliProtocol;
+using PermissionRequested = ClaudeCliProtocol.PermissionRequested;
+
+namespace ClaudeVisualChat.Tests.Ui;
+
+/// <summary>
+/// The question card's keyboard (the measurement's item 7): the keys of the options and of "Other"'s field, the guard that holds a
+/// send from the keyboard while the user types, what a paste and a drop do, and what the screen reader hears.
+/// </summary>
+public class QuestionCardKeysTests
+{
+    private const string FirstQuestion = "Which database should the demo use?";
+    private const string SecondQuestion = "Which checks should run on each commit?";
+    private const string LanguageQuestion = "Which language should the docs use?";
+    private const string NameQuestion = "What should the app be called?";
+
+    /// <summary>One single choice, as the first question of the recording.</summary>
+    private const string OneQuestion =
+        "{\"questions\":[{\"question\":\"Which database should the demo use?\",\"header\":\"Database\",\"options\":[" +
+        "{\"label\":\"PostgreSQL\",\"description\":\"Relational, with JSON\"},{\"label\":\"SQLite\",\"description\":\"One file, no server\"}]," +
+        "\"multiSelect\":false}]}";
+
+    /// <summary>Two single choices: no multiple choice, so the typing guard is on.</summary>
+    private const string TwoSingle =
+        "{\"questions\":[" +
+        "{\"question\":\"Which database should the demo use?\",\"header\":\"Database\",\"options\":[{\"label\":\"PostgreSQL\"},{\"label\":\"SQLite\"}]," +
+        "\"multiSelect\":false}," +
+        "{\"question\":\"Which language should the docs use?\",\"header\":\"Language\",\"options\":[{\"label\":\"English\"},{\"label\":\"Portuguese\"}]," +
+        "\"multiSelect\":false}]}";
+
+    private const string NoOptions =
+        "{\"questions\":[{\"question\":\"What should the app be called?\",\"header\":\"Name\",\"options\":[],\"multiSelect\":false}]}";
+
+    /// <summary>The input of the recording's request (question-answered): a single choice, then a multiple one.</summary>
+    private static readonly string Recorded = RecordedInput();
+
+    private static readonly QuestionAnswer[] RecordedAnswers =
+    {
+        new QuestionAnswer(FirstQuestion, "PostgreSQL"),
+        new QuestionAnswer(SecondQuestion, "Lint, Unit tests"),
+    };
+
+    private static string RecordedInput()
+    {
+        var line = FixtureFiles.StreamLines("question-answered").First(l => l.Contains("\"can_use_tool\""));
+        using var doc = JsonDocument.Parse(line);
+        return doc.RootElement.GetProperty("request").GetProperty("input").GetRawText();
+    }
+
+    private static JsonElement J(string json)
+    {
+        using var doc = JsonDocument.Parse(json);
+        return doc.RootElement.Clone();
+    }
+
+    private static PermissionRequested Asked(string id, string? input = null) =>
+        new PermissionRequested(id, AskUserQuestion.ToolName, AskUserQuestion.ToolName, null, "tool-" + id, J(input ?? Recorded), null);
+
+    /// <summary>A Bash request, to queue behind a question.</summary>
+    private static PermissionRequested Bash(string id, string command) =>
+        new PermissionRequested(id, "Bash", "Bash", null, "tool-" + id, J(JsonSerializer.Serialize(new { command })), null);
+
+    private sealed class Opened
+    {
+        private readonly List<string> _said = new List<string>();
+
+        public Opened(ChatConversation conversation, IPromptClock? clock)
+        {
+            Conversation = conversation;
+            conversation.PermissionAnswered += (_, e) => Answers.Add(e);
+            View = new ClaudeChatView { Conversation = conversation };
+            View.Prompt.Clock = clock ?? new SlowClock();
+            Window = UiHelpers.Show(View);
+            Prompt = UiHelpers.Prompt(View);
+            Announcer = View.GetVisualDescendants().OfType<LiveAnnouncer>().Single();
+            // what the live region says, as it says it (its clock runs on its own)
+            Announcer.PropertyChanged += (_, e) =>
+            {
+                if (e.Property == AutomationProperties.NameProperty && e.NewValue is string { Length: > 0 } said) _said.Add(said);
+            };
+        }
+
+        public ChatConversation Conversation { get; }
+        public ClaudeChatView View { get; }
+        public Window Window { get; }
+        public PermissionPrompt Prompt { get; }
+        public LiveAnnouncer Announcer { get; }
+        public QuestionCard Card => Prompt.Questions;
+        public QuestionDraft Draft => Card.Draft!;
+        public List<PermissionAnsweredEventArgs> Answers { get; } = new List<PermissionAnsweredEventArgs>();
+
+        public List<string> Texts => UiHelpers.Texts(Prompt);
+
+        /// <summary>What the screen reader heard, then what waits to be said.</summary>
+        public List<string> Heard => _said.Concat(Announcer.Waiting).ToList();
+
+        /// <summary>The tab on view.</summary>
+        public int Tab => Draft.Current;
+
+        /// <summary>The option rows on screen, "Other" last.</summary>
+        public List<ToggleButton> Options => Prompt.GetVisualDescendants().OfType<ToggleButton>()
+            .Where(t => t.Classes.Contains("ClaudeChatQuestionOption") && t.IsEffectivelyVisible).ToList();
+
+        public ToggleButton Option(string label) => Options.Single(o => UiHelpers.Texts(o).Contains(label));
+
+        public List<Button> Tabs => Prompt.GetVisualDescendants().OfType<Button>()
+            .Where(b => b.Classes.Contains("ClaudeChatQuestionTab") && b.IsEffectivelyVisible).ToList();
+
+        public Button TabOf(string header) => Tabs.Single(b => UiHelpers.Texts(b).Contains(header));
+
+        public Button Submit => UiHelpers.ButtonWithText(Prompt, "Submit answers");
+
+        /// <summary>The card's fold button, in its bar of tabs.</summary>
+        public Button Fold => Prompt.GetVisualDescendants().OfType<Button>()
+            .Single(b => b.Classes.Contains("ClaudeChatPermissionFold") && b.IsEffectivelyVisible);
+
+        /// <summary>The field of "Other", while it is on screen.</summary>
+        public TextBox? Field => Prompt.GetVisualDescendants().OfType<TextBox>().SingleOrDefault(t => t.IsEffectivelyVisible);
+
+        public IInputElement? Focused => UiHelpers.Focused(Window);
+
+        public void Press(Key key, RawInputModifiers modifiers = RawInputModifiers.None) => UiHelpers.Press(Window, key, modifiers);
+    }
+
+    private static Opened Open(ChatConversation conversation, IPromptClock? clock = null) => new Opened(conversation, clock);
+
+    /// <summary>The pause after the card came (500 ms) is over, and the frame's tick has armed the card.</summary>
+    private static void PastThePause(Opened ui, ManualClock clock)
+    {
+        clock.Advance(500);
+        ui.Prompt.Tick();
+    }
+
+    // ---- the arrows ----
+
+    [AvaloniaFact]
+    public void Arrows_up_and_down_go_round_the_options_and_other()
+    {
+        var c = new ChatConversation();
+        var ui = Open(c, new ManualClock());
+        c.Apply(Asked("q1"));
+        UiHelpers.Pump();
+        Assert.Same(ui.Option("PostgreSQL"), ui.Focused);                             // the keyboard starts on the first option
+
+        foreach (var next in new[] { "SQLite", "MySQL", "Other", "PostgreSQL" })       // down, and round from "Other"
+        {
+            ui.Press(Key.Down);
+            Assert.Same(ui.Option(next), ui.Focused);
+        }
+        foreach (var next in new[] { "Other", "MySQL" })                              // up, and round from the first
+        {
+            ui.Press(Key.Up);
+            Assert.Same(ui.Option(next), ui.Focused);
+        }
+        Assert.Equal(0, ui.Tab);                                                       // they only move the keyboard
+        Assert.Empty(ui.Draft.Chosen(0));
+        Assert.False(ui.Draft.OtherChosen(0));
+
+        // from the bar of tabs too: ↓ goes to the first option, ↑ to "Other"
+        ui.TabOf("Database").Focus(NavigationMethod.Tab);
+        ui.Press(Key.Down);
+        Assert.Same(ui.Option("PostgreSQL"), ui.Focused);
+        ui.Fold.Focus(NavigationMethod.Tab);
+        ui.Press(Key.Up);
+        Assert.Same(ui.Option("Other"), ui.Focused);
+
+        // the check boxes of a multiple choice go round the same way
+        ui.Press(Key.Right);
+        Assert.Equal(1, ui.Tab);
+        Assert.Same(ui.Option("Unit tests"), ui.Focused);
+        ui.Press(Key.Up);
+        Assert.Same(ui.Option("Other"), ui.Focused);
+        ui.Press(Key.Down);
+        Assert.Same(ui.Option("Unit tests"), ui.Focused);
+        Assert.Empty(ui.Draft.Chosen(1));
+        Assert.Empty(ui.Answers);
+        ui.Window.Close();
+    }
+
+    [AvaloniaFact]
+    public void Arrows_left_and_right_change_question_without_going_round()
+    {
+        var clock = new ManualClock();
+        var c = new ChatConversation();
+        var ui = Open(c, clock);
+        c.Apply(Asked("q1"));
+        UiHelpers.Pump();
+
+        ui.Press(Key.Left);                                                            // the first question: no going round to the last
+        Assert.Equal(0, ui.Tab);
+        Assert.Same(ui.Option("PostgreSQL"), ui.Focused);
+        ui.Press(Key.Right);
+        Assert.Equal(1, ui.Tab);
+        Assert.Contains(SecondQuestion, ui.Texts);
+        Assert.Same(ui.Option("Unit tests"), ui.Focused);                              // the keyboard on the new question's first option
+        ui.Press(Key.Right);                                                           // the last: none after it
+        Assert.Equal(1, ui.Tab);
+        Assert.Same(ui.Option("Unit tests"), ui.Focused);
+        ui.Press(Key.Left);
+        Assert.Equal(0, ui.Tab);
+        Assert.Same(ui.Option("PostgreSQL"), ui.Focused);
+
+        // from a tab as from an option
+        ui.TabOf("Database").Focus(NavigationMethod.Tab);
+        ui.Press(Key.Right);
+        Assert.Equal(1, ui.Tab);
+        Assert.Same(ui.Option("Unit tests"), ui.Focused);
+
+        // in "Other"'s field they move the caret
+        ui.Press(Key.Left);
+        UiHelpers.Click(ui.Window, ui.Option("Other"));
+        UiHelpers.Type(ui.Window, "ab");
+        var field = ui.Field!;
+        ui.Press(Key.Left);
+        Assert.Equal(0, ui.Tab);
+        Assert.Same(field, ui.Focused);
+        Assert.Equal(1, field.CaretIndex);
+        ui.Press(Key.Right);
+        Assert.Equal(0, ui.Tab);
+        Assert.Equal(2, field.CaretIndex);
+
+        // and on "Submit answers" they do nothing
+        UiHelpers.Click(ui.Window, ui.TabOf("Checks"));
+        UiHelpers.Click(ui.Window, ui.Option("Lint"));
+        PastThePause(ui, clock);
+        ui.Submit.Focus(NavigationMethod.Tab);
+        Assert.Same(ui.Submit, ui.Focused);
+        foreach (var key in new[] { Key.Left, Key.Right, Key.Up, Key.Down })
+        {
+            ui.Press(key);
+            Assert.Equal(1, ui.Tab);
+            Assert.Same(ui.Submit, ui.Focused);
+        }
+        Assert.Empty(ui.Answers);
+        ui.Window.Close();
+    }
+
+    // ---- Space and Enter on the options ----
+
+    [AvaloniaFact]
+    public void Space_and_enter_choose_and_enter_on_the_chosen_option_advances()
+    {
+        var clock = new ManualClock();
+        var c = new ChatConversation();
+        var ui = Open(c, clock);
+        c.Apply(Asked("q1"));
+        UiHelpers.Pump();
+
+        ui.Press(Key.Enter);                                                           // too soon: Enter waits for the pause
+        Assert.Empty(ui.Draft.Chosen(0));
+        ui.Press(Key.Down);
+        ui.Press(Key.Space);                                                           // Space chooses, before the pause too, as a click does
+        Assert.Equal(new[] { "SQLite" }, ui.Draft.Chosen(0));
+        Assert.True(ui.Option("SQLite").IsChecked);
+        Assert.False(ui.Card.NeedsTicks);                                              // but stays: only a click moves on by itself
+
+        PastThePause(ui, clock);
+        ui.Press(Key.Down);
+        ui.Press(Key.Enter);                                                           // Enter on an option not chosen chooses it
+        Assert.Equal(new[] { "MySQL" }, ui.Draft.Chosen(0));
+        Assert.False(ui.Card.NeedsTicks);
+        Assert.Equal(0, ui.Tab);
+        Assert.Same(ui.Option("MySQL"), ui.Focused);
+
+        ui.Press(Key.Enter);                                                           // on the chosen one: on to the next question, 300 ms later
+        Assert.True(ui.Card.NeedsTicks);
+        Assert.True(ui.Prompt.IsTicking);
+        clock.Advance(299);
+        ui.Prompt.Tick();
+        Assert.Equal(0, ui.Tab);
+        clock.Advance(1);
+        ui.Prompt.Tick();
+        UiHelpers.Pump();
+        Assert.Equal(1, ui.Tab);
+        Assert.Contains(SecondQuestion, ui.Texts);
+        Assert.Same(ui.Option("Unit tests"), ui.Focused);                              // the keyboard on its first option
+
+        ui.Press(Key.Space);                                                           // a check box: Space ticks and unticks it
+        Assert.Equal(new[] { "Unit tests" }, ui.Draft.Chosen(1));
+        ui.Press(Key.Space);
+        Assert.Empty(ui.Draft.Chosen(1));
+        UiHelpers.KeyDown(ui.Window, Key.Space);                                       // held, once
+        UiHelpers.KeyDown(ui.Window, Key.Space);
+        UiHelpers.KeyUp(ui.Window, Key.Space);
+        Assert.Equal(new[] { "Unit tests" }, ui.Draft.Chosen(1));
+        Assert.Equal(new[] { "MySQL" }, ui.Draft.Chosen(0));
+        Assert.Empty(ui.Answers);                                                      // nothing is sent along the way
+        ui.Window.Close();
+    }
+
+    [AvaloniaFact]
+    public void Enter_on_the_chosen_option_of_the_last_question_submits()
+    {
+        var clock = new ManualClock();
+        var c = new ChatConversation();
+        var ui = Open(c, clock);
+        c.Apply(Asked("q1", TwoSingle));
+        UiHelpers.Pump();
+        PastThePause(ui, clock);
+
+        ui.Press(Key.Right);                                                           // the last question first
+        Assert.Same(ui.Option("English"), ui.Focused);
+        ui.Press(Key.Enter);
+        Assert.Equal(new[] { "English" }, ui.Draft.Chosen(1));
+        Assert.False(ui.Card.NeedsTicks);                                              // the last question moves on to nothing
+        ui.Press(Key.Enter);                                                           // chosen: it would send, but the database has no answer
+        Assert.Empty(ui.Answers);
+        Assert.Equal(1, ui.Tab);
+        Assert.Contains("Answer needed before you continue", ui.Heard);
+
+        ui.Press(Key.Left);
+        ui.Press(Key.Space);                                                           // PostgreSQL
+        ui.Press(Key.Right);
+        Assert.Same(ui.Option("English"), ui.Focused);                                 // back on its choice
+        ui.Press(Key.Enter);
+
+        var answer = Assert.Single(ui.Answers);
+        Assert.Equal("q1", answer.Request.RequestId);
+        Assert.Equal(PermissionDecision.Allow, answer.Decision);
+        Assert.Equal(new[] { new QuestionAnswer(FirstQuestion, "PostgreSQL"), new QuestionAnswer(LanguageQuestion, "English") }, answer.Answers);
+        ui.Window.Close();
+    }
+
+    [AvaloniaFact]
+    public void Enter_on_a_checked_box_unchecks_it_and_sends_nothing()
+    {
+        var clock = new ManualClock();
+        var c = new ChatConversation();
+        var ui = Open(c, clock);
+        c.Apply(Asked("q1"));
+        UiHelpers.Pump();
+        PastThePause(ui, clock);
+        ui.Press(Key.Space);                                                           // PostgreSQL
+        ui.Press(Key.Right);
+        ui.Press(Key.Enter);                                                           // "Unit tests" ticked: every question answered
+        Assert.True(ui.Option("Unit tests").IsChecked);
+        Assert.True(ui.Draft.AllAnswered);
+        Assert.True(ui.Submit.IsEnabled);
+
+        ui.Press(Key.Enter);                                                           // ticked: Enter unticks it, and sends nothing
+
+        Assert.False(ui.Option("Unit tests").IsChecked);
+        Assert.Empty(ui.Draft.Chosen(1));
+        Assert.False(ui.Draft.AllAnswered);
+        Assert.Same(ui.Option("Unit tests"), ui.Focused);
+        Assert.Equal(1, ui.Tab);
+        Assert.Empty(ui.Answers);
+        ui.Window.Close();
+    }
+
+    // ---- "1" ----
+
+    [AvaloniaFact]
+    public void One_submits_outside_the_field_and_is_text_inside_it()
+    {
+        var clock = new ManualClock();
+        var c = new ChatConversation();
+        var ui = Open(c, clock);
+        c.Apply(Asked("q1", OneQuestion));
+        UiHelpers.Pump();
+        var unhandled = UiHelpers.UnhandledKeys(ui.Window);
+        PastThePause(ui, clock);
+
+        ui.Press(Key.D1);                                                              // nothing chosen yet: nothing goes, and it says why
+        Assert.Empty(ui.Answers);
+        Assert.Contains("Answer needed before you continue", ui.Heard);
+        Assert.Empty(unhandled);                                                       // taken: it types nothing
+
+        UiHelpers.Click(ui.Window, ui.Option("Other"));
+        var field = ui.Field!;
+        ui.Press(Key.D1);                                                              // in the field it is text
+        UiHelpers.Type(ui.Window, "1");                                                // (the character the key types)
+        UiHelpers.KeyDown(ui.Window, Key.D2);                                          // and a digit held there repeats, as text does
+        UiHelpers.KeyDown(ui.Window, Key.D2);
+        UiHelpers.KeyUp(ui.Window, Key.D2);
+        Assert.Equal(new[] { Key.D1, Key.D2, Key.D2 }, unhandled);
+        Assert.Equal("1", field.Text);
+        Assert.Same(field, ui.Focused);
+        Assert.Empty(ui.Answers);
+
+        ui.Press(Key.Tab, RawInputModifiers.Shift);                                    // back on "Other", out of the field
+        Assert.Same(ui.Option("Other"), ui.Focused);
+        clock.Advance(1500);                                                           // once the typing paused
+        ui.Press(Key.D1);
+
+        var answer = Assert.Single(ui.Answers);
+        Assert.Equal(new[] { new QuestionAnswer(FirstQuestion, "1") }, answer.Answers);
+        ui.Window.Close();
+    }
+
+    // ---- Esc ----
+
+    [AvaloniaFact]
+    public void Esc_declines_but_not_in_the_field_not_folded_and_not_before_the_pause()
+    {
+        var clock = new ManualClock();
+        var c = new ChatConversation();
+        var stops = 0;
+        c.StopRequested += (_, _) => stops++;
+        var ui = Open(c, clock);
+        FocusViewTests.SetBusy(c, true);                                               // the claude works: an Esc that reached the reply box would stop it
+        c.Apply(Asked("q1"));
+        UiHelpers.Pump();
+        var unhandled = UiHelpers.UnhandledKeys(ui.Window);
+
+        ui.Press(Key.Escape);                                                          // too soon: taken, and nothing declined
+        Assert.Empty(ui.Answers);
+        Assert.Empty(unhandled);
+
+        PastThePause(ui, clock);
+        UiHelpers.Click(ui.Window, ui.Option("Other"));
+        UiHelpers.Type(ui.Window, "maybe");
+        ui.Press(Key.Escape);                                                          // in the field: swallowed, the text stays
+        Assert.Empty(ui.Answers);
+        Assert.Empty(unhandled);
+        Assert.Same(ui.Field, ui.Focused);
+        Assert.Equal("maybe", ui.Field!.Text);
+
+        UiHelpers.Click(ui.Window, ui.Fold);                                           // folded: Esc goes on to the page
+        Assert.True(ui.Prompt.IsFolded);
+        ui.Press(Key.Escape);
+        Assert.Empty(ui.Answers);
+        Assert.Equal(new[] { Key.Escape }, unhandled);
+
+        UiHelpers.Click(ui.Window, ui.Fold);                                           // open again, the pause starts over
+        Assert.False(ui.Prompt.IsFolded);
+        ui.Press(Key.Escape);
+        Assert.Empty(ui.Answers);
+        PastThePause(ui, clock);
+        ui.Press(Key.Escape);
+
+        var answer = Assert.Single(ui.Answers);
+        Assert.Equal("q1", answer.Request.RequestId);
+        Assert.Equal(PermissionDecision.Deny, answer.Decision);
+        Assert.Equal(AskUserQuestion.DeclineMessage, answer.Message);
+        Assert.Equal(0, stops);
+        ui.Window.Close();
+    }
+
+    // ---- "Other"'s field ----
+
+    [AvaloniaFact]
+    public void Enter_in_the_field_advances_when_answered_and_does_nothing_on_the_last()
+    {
+        var clock = new ManualClock();
+        var c = new ChatConversation();
+        var ui = Open(c, clock);
+        c.Apply(Asked("q1"));
+        UiHelpers.Pump();
+        PastThePause(ui, clock);
+        UiHelpers.Click(ui.Window, ui.Option("Other"));
+        var field = ui.Field!;
+
+        ui.Press(Key.Enter);                                                           // no answer yet: it stays, and says why
+        Assert.Equal(0, ui.Tab);
+        Assert.Same(field, ui.Focused);
+        Assert.Equal("", field.Text ?? "");
+        Assert.Contains("Answer needed before you continue", ui.Heard);
+
+        UiHelpers.Type(ui.Window, "CockroachDB");
+        ui.Press(Key.Enter);                                                           // answered: on to the next question, at once
+        Assert.Equal(1, ui.Tab);
+        Assert.Same(ui.Option("Unit tests"), ui.Focused);                              // the keyboard on its first option
+        Assert.Equal("CockroachDB", ui.Draft.Typed(0));                                // no line break in the answer
+
+        UiHelpers.Click(ui.Window, ui.Option("Other"));                                // the last question
+        UiHelpers.Type(ui.Window, "Format");
+        ui.Press(Key.Enter);                                                           // answered, but the last: nothing
+        Assert.Equal(1, ui.Tab);
+        Assert.Same(ui.Field, ui.Focused);
+        Assert.Equal("Format", ui.Field!.Text);
+        Assert.Empty(ui.Answers);                                                      // Enter in the field never sends
+        ui.Window.Close();
+    }
+
+    [AvaloniaFact]
+    public void Ctrl_enter_in_the_field_is_enter_and_keeps_the_text()
+    {
+        var clock = new ManualClock();
+        var c = new ChatConversation();
+        var ui = Open(c, clock);
+        c.Apply(Asked("q1"));
+        UiHelpers.Pump();
+        PastThePause(ui, clock);
+        UiHelpers.Click(ui.Window, ui.Option("Other"));
+        UiHelpers.Type(ui.Window, "CockroachDB");
+
+        ui.Press(Key.Enter, RawInputModifiers.Control);                                // as Enter: on to the next question
+
+        Assert.Equal(1, ui.Tab);
+        Assert.Equal("CockroachDB", ui.Draft.Typed(0));                                // the text kept, with no line break
+        UiHelpers.Click(ui.Window, ui.Option("Other"));
+        UiHelpers.Type(ui.Window, "Format");
+        ui.Press(Key.Enter, RawInputModifiers.Control);                                // on the last: nothing
+        ui.Press(Key.Enter, RawInputModifiers.Meta);                                   // nor Cmd+Enter
+        Assert.Equal(1, ui.Tab);
+        Assert.Equal("Format", ui.Field!.Text);
+        Assert.Empty(ui.Answers);                                                      // never a send
+
+        UiHelpers.Click(ui.Window, ui.TabOf("Database"));                              // back: the text is there
+        Assert.Equal("CockroachDB", ui.Field!.Text);
+        ui.Field.Focus();
+        ui.Press(Key.Enter, RawInputModifiers.Meta);                                   // Cmd+Enter moves on as Enter does
+        Assert.Equal(1, ui.Tab);
+        Assert.Equal("CockroachDB", ui.Draft.Typed(0));
+        Assert.Empty(ui.Answers);
+        ui.Window.Close();
+    }
+
+    [AvaloniaFact]
+    public void Shift_enter_breaks_the_line_and_the_field_stops_growing_at_120_px()
+    {
+        var c = new ChatConversation();
+        var ui = Open(c);
+        c.Apply(Asked("q1", NoOptions));
+        UiHelpers.Pump();
+        UiHelpers.Click(ui.Window, ui.Option("Other"));
+        var field = ui.Field!;
+        UiHelpers.Type(ui.Window, "one");
+        UiHelpers.DrawFrames();
+        var oneLine = field.Bounds.Height;
+
+        ui.Press(Key.Enter, RawInputModifiers.Shift);
+        UiHelpers.Type(ui.Window, "two");
+
+        Assert.Equal("one" + field.NewLine + "two", field.Text);
+        Assert.Equal("one" + field.NewLine + "two", ui.Draft.Typed(0));
+        Assert.Equal(0, ui.Tab);
+        Assert.Empty(ui.Answers);
+        UiHelpers.DrawFrames();
+        Assert.True(field.Bounds.Height > oneLine, "two lines are higher than one");
+
+        for (var i = 3; i <= 12; i++)
+        {
+            ui.Press(Key.Enter, RawInputModifiers.Shift);
+            UiHelpers.Type(ui.Window, "line " + i);
+        }
+        UiHelpers.DrawFrames();
+        Assert.Equal(120, field.Bounds.Height, 1);                                    // it stops growing...
+        var scroller = field.GetVisualDescendants().OfType<ScrollViewer>().Single();
+        Assert.True(scroller.Extent.Height > scroller.Viewport.Height);                // ...and scrolls
+        Assert.Empty(ui.Answers);
+        ui.Window.Close();
+    }
+
+    // ---- what is pasted ----
+
+    [AvaloniaFact]
+    public void The_typed_answer_keeps_its_line_breaks_and_stops_at_4000()
+    {
+        TopLevel? top = null;
+        try
+        {
+            var c = new ChatConversation();
+            var ui = Open(c);
+            top = ui.Window;
+            c.Apply(Asked("q1", NoOptions));
+            c.Apply(Asked("q2", NoOptions));
+            UiHelpers.Pump();
+            UiHelpers.Click(ui.Window, ui.Option("Other"));
+            var field = ui.Field!;
+
+            // 4,001 characters with a line break, an accent and an emoji: one too many
+            var start = "Café ☕ on the first line\nand the second ";
+            var pasted = start + new string('x', 4001 - start.Length);
+            Assert.Equal(4001, pasted.Length);
+            ui.Window.Clipboard!.SetTextAsync(pasted).Wait();
+            ui.Press(Key.V, RawInputModifiers.Control);
+            UiHelpers.PumpUntil(() => (field.Text ?? "").Length > 0);
+
+            var kept = pasted.Substring(0, 4000);
+            Assert.Equal(kept, field.Text);
+            Assert.Equal(kept, ui.Draft.Typed(0));
+            UiHelpers.Click(ui.Window, ui.Submit);
+            var answer = Assert.Single(ui.Answers);
+            var sent = Assert.Single(answer.Answers);
+            Assert.Equal(new QuestionAnswer(NameQuestion, kept), sent);                // the line break goes with it
+            // the line to the claude is one line, in ASCII, and gives the text back as it was
+            var line = ClaudeVisualChat.Protocol.StdinMessages.PermissionResponse(answer);
+            Assert.DoesNotContain('\n', line);
+            Assert.All(line, ch => Assert.True(ch < 128, "not ASCII: " + ch));
+            using (var doc = JsonDocument.Parse(line))
+            {
+                var answers = doc.RootElement.GetProperty("response").GetProperty("response").GetProperty("updatedInput").GetProperty("answers");
+                Assert.Equal(kept, answers.GetProperty(NameQuestion).GetString());
+            }
+
+            // a cut inside a pair: the half left alone is no answer, and the field shows what the draft keeps
+            UiHelpers.Pump();
+            Assert.Equal("q2", ui.Prompt.Request!.RequestId);
+            UiHelpers.Click(ui.Window, ui.Option("Other"));
+            field = ui.Field!;
+            ui.Window.Clipboard!.SetTextAsync(new string('a', 3999) + "😀").Wait();
+            ui.Press(Key.V, RawInputModifiers.Control);
+            UiHelpers.PumpUntil(() => (field.Text ?? "").Length > 0);
+
+            Assert.Equal(new string('a', 3999), ui.Draft.Typed(0));
+            Assert.Equal(ui.Draft.Typed(0), field.Text);
+            ui.Window.Close();
+        }
+        finally
+        {
+            try { top?.Clipboard?.ClearAsync().Wait(); } catch (Exception) { /* nothing left to clear */ }
+        }
+    }
+
+    [AvaloniaFact]
+    public void Paste_outside_the_field_does_nothing()
+    {
+        TopLevel? top = null;
+        try
+        {
+            var c = new ChatConversation();
+            var ui = Open(c, new ManualClock());
+            top = ui.Window;
+            c.Apply(Asked("q1", OneQuestion));
+            UiHelpers.Pump();
+            UiHelpers.Click(ui.Window, ui.Option("Other"));
+            UiHelpers.Type(ui.Window, "typed");
+            ui.Window.Clipboard!.SetTextAsync("pasted").Wait();
+
+            ui.Option("SQLite").Focus(NavigationMethod.Tab);                           // the keyboard on an option
+            ui.Press(Key.V, RawInputModifiers.Control);
+            ui.Option("Other").Focus(NavigationMethod.Tab);                            // and on "Other", whose field is open
+            ui.Press(Key.V, RawInputModifiers.Control);
+            UiHelpers.Settle();
+
+            Assert.Equal("typed", ui.Field!.Text);
+            Assert.Equal("typed", ui.Draft.Typed(0));
+            Assert.Equal("", UiHelpers.Input(ui.View).Text ?? "");                     // nor in the reply box
+            Assert.Empty(c.Attachments);
+            Assert.Empty(ui.Answers);
+            ui.Window.Close();
+        }
+        finally
+        {
+            try { top?.Clipboard?.ClearAsync().Wait(); } catch (Exception) { /* nothing left to clear */ }
+        }
+    }
+
+    // ---- a key held down ----
+
+    [AvaloniaFact]
+    public void A_held_key_answers_once()
+    {
+        var clock = new ManualClock();
+        var c = new ChatConversation();
+        c.Apply(Asked("q1", OneQuestion));
+        c.Apply(Bash("r2", "ls"));
+        c.Apply(Asked("q3", OneQuestion));
+        c.Apply(Bash("r4", "pwd"));
+        c.Apply(Asked("q5", OneQuestion));
+        c.Apply(Bash("r6", "id"));
+        var ui = Open(c, clock);
+        UiHelpers.Pump();
+
+        // "1" sends the question, and its repeat does not answer the request that comes next
+        PastThePause(ui, clock);
+        ui.Press(Key.Space);                                                           // PostgreSQL
+        UiHelpers.KeyDown(ui.Window, Key.D1);
+        Assert.Equal("q1", Assert.Single(ui.Answers).Request.RequestId);
+        PastThePause(ui, clock);
+        Assert.Equal("r2", ui.Prompt.Request!.RequestId);
+        UiHelpers.KeyDown(ui.Window, Key.D1);                                          // held: the keyboard repeats it
+        UiHelpers.KeyDown(ui.Window, Key.D1);
+        Assert.Single(ui.Answers);
+        UiHelpers.KeyUp(ui.Window, Key.D1);
+        UiHelpers.Press(ui.Window, Key.D1);                                            // pressed again: an answer
+        Assert.Equal("r2", ui.Answers[1].Request.RequestId);
+
+        // Enter on the chosen option of the last question, the same way
+        PastThePause(ui, clock);
+        Assert.Equal("q3", ui.Prompt.Request!.RequestId);
+        ui.Press(Key.Space);
+        UiHelpers.KeyDown(ui.Window, Key.Enter);
+        Assert.Equal("q3", ui.Answers[2].Request.RequestId);
+        Assert.Equal(PermissionDecision.Allow, ui.Answers[2].Decision);
+        PastThePause(ui, clock);
+        UiHelpers.KeyDown(ui.Window, Key.Enter);
+        Assert.Equal(3, ui.Answers.Count);
+        UiHelpers.KeyUp(ui.Window, Key.Enter);
+        UiHelpers.Press(ui.Window, Key.Enter);
+        Assert.Equal("r4", ui.Answers[3].Request.RequestId);
+
+        // and Esc, which declines once
+        PastThePause(ui, clock);
+        Assert.Equal("q5", ui.Prompt.Request!.RequestId);
+        UiHelpers.KeyDown(ui.Window, Key.Escape);
+        Assert.Equal("q5", ui.Answers[4].Request.RequestId);
+        Assert.Equal(AskUserQuestion.DeclineMessage, ui.Answers[4].Message);
+        PastThePause(ui, clock);
+        UiHelpers.KeyDown(ui.Window, Key.Escape);
+        Assert.Equal(5, ui.Answers.Count);
+        UiHelpers.KeyUp(ui.Window, Key.Escape);
+        UiHelpers.Press(ui.Window, Key.Escape);
+        Assert.Equal("r6", ui.Answers[5].Request.RequestId);
+        Assert.Equal(PermissionDecision.Deny, ui.Answers[5].Decision);
+        ui.Window.Close();
+    }
+
+    // ---- the typing guard ----
+
+    [AvaloniaFact]
+    public void Keyboard_submit_waits_for_the_typing_to_pause()
+    {
+        var now = new DateTimeOffset(2026, 12, 5, 10, 0, 0, TimeSpan.Zero);
+        var clock = new ManualClock();
+        var c = new ChatConversation { Clock = () => now };
+        var ui = Open(c, clock);
+        c.Apply(Asked("q1", OneQuestion));
+        UiHelpers.Pump();
+        PastThePause(ui, clock);
+        ui.Press(Key.Space);                                                           // PostgreSQL: every question answered
+        var input = UiHelpers.Input(ui.View);
+
+        // typed in the reply box half a second ago
+        input.Focus();
+        UiHelpers.Type(ui.Window, "half a thought");
+        now = now.AddMilliseconds(500);
+        ui.Option("PostgreSQL").Focus(NavigationMethod.Tab);
+
+        ui.Press(Key.D1);                                                              // "1",
+        ui.Press(Key.Enter);                                                           // Enter on the chosen option of the last question
+        ui.Submit.Focus(NavigationMethod.Tab);
+        ui.Press(Key.Enter);                                                           // and Enter on the button: all held
+        ui.Press(Key.Space);                                                           // (and Space on it, a click of the keyboard)
+        Assert.Empty(ui.Answers);
+        Assert.Contains("Pause typing, then answer", ui.Texts);                        // the hint says why
+        Assert.DoesNotContain("Esc to cancel", ui.Texts);
+        Assert.Contains("Pause typing, then answer", ui.Heard);                        // and so does the screen reader
+        Assert.True(ui.Prompt.IsTicking);                                              // until the typing pauses
+
+        UiHelpers.Click(ui.Window, ui.Submit);                                         // a click is never held
+        Assert.Equal("q1", Assert.Single(ui.Answers).Request.RequestId);
+
+        // typed in "Other"'s field
+        input.Clear();
+        c.Apply(Asked("q2", OneQuestion));
+        UiHelpers.Pump();
+        Assert.Contains("Esc to cancel", ui.Texts);                                    // a new request has the hint as it was
+        PastThePause(ui, clock);
+        UiHelpers.Click(ui.Window, ui.Option("Other"));
+        UiHelpers.Type(ui.Window, "CockroachDB");
+        ui.Press(Key.Tab);                                                             // on to the button
+        Assert.Same(ui.Submit, ui.Focused);
+        clock.Advance(1000);
+        ui.Press(Key.Enter);                                                           // 1 s after the typing: held
+        Assert.Single(ui.Answers);
+        Assert.Contains("Pause typing, then answer", ui.Texts);
+
+        clock.Advance(500);                                                            // 1.5 s: the hint comes back with the next tick
+        ui.Prompt.Tick();
+        Assert.Contains("Esc to cancel", ui.Texts);
+        Assert.False(ui.Prompt.IsTicking);
+        ui.Press(Key.Enter);
+        Assert.Equal("q2", ui.Answers[1].Request.RequestId);
+        Assert.Equal(new[] { new QuestionAnswer(FirstQuestion, "CockroachDB") }, ui.Answers[1].Answers);
+        ui.Window.Close();
+    }
+
+    [AvaloniaFact]
+    public void The_typing_guard_is_off_with_a_multiple_choice_question()
+    {
+        var now = new DateTimeOffset(2026, 12, 5, 10, 0, 0, TimeSpan.Zero);
+        var clock = new ManualClock();
+        var c = new ChatConversation { Clock = () => now };
+        var ui = Open(c, clock);
+        c.Apply(Asked("q1"));                                                          // the recording's: "Checks" is a multiple choice
+        UiHelpers.Pump();
+        PastThePause(ui, clock);
+        ui.Press(Key.Space);                                                           // PostgreSQL
+        ui.Press(Key.Right);
+        ui.Press(Key.Down);
+        ui.Press(Key.Space);                                                           // Lint
+        UiHelpers.Click(ui.Window, ui.Option("Other"));
+        UiHelpers.Type(ui.Window, "Format");                                           // typed in the field just now
+        var input = UiHelpers.Input(ui.View);
+        input.Focus();
+        UiHelpers.Type(ui.Window, "half a thought");                                   // and in the reply box
+        ui.Submit.Focus(NavigationMethod.Tab);
+
+        ui.Press(Key.Enter);
+
+        var answer = Assert.Single(ui.Answers);
+        Assert.Equal(new[] { new QuestionAnswer(FirstQuestion, "PostgreSQL"), new QuestionAnswer(SecondQuestion, "Lint, Format") }, answer.Answers);
+        Assert.DoesNotContain("Pause typing, then answer", ui.Heard);
+        ui.Window.Close();
+    }
+
+    // ---- where the keyboard goes ----
+
+    [AvaloniaFact]
+    public void Going_back_to_an_answered_question_puts_the_keyboard_on_its_choice()
+    {
+        var c = new ChatConversation();
+        var ui = Open(c, new ManualClock());
+        c.Apply(Asked("q1"));
+        UiHelpers.Pump();
+        ui.Press(Key.Down);
+        ui.Press(Key.Down);
+        ui.Press(Key.Space);                                                           // MySQL
+        ui.Press(Key.Right);
+        Assert.Same(ui.Option("Unit tests"), ui.Focused);                              // nothing chosen there: the first
+        ui.Press(Key.Down);
+        ui.Press(Key.Down);
+        ui.Press(Key.Space);                                                           // Build
+        ui.Press(Key.Up);                                                              // the keyboard elsewhere
+
+        ui.Press(Key.Left);
+        Assert.Equal(0, ui.Tab);
+        Assert.Same(ui.Option("MySQL"), ui.Focused);                                   // back on its choice
+        ui.Press(Key.Right);
+        Assert.Same(ui.Option("Build"), ui.Focused);
+
+        UiHelpers.Click(ui.Window, ui.TabOf("Database"));                              // through its tab, the same
+        Assert.Same(ui.Option("MySQL"), ui.Focused);
+
+        // and when the question comes back on screen (the view out of read-only), on its choice too
+        ui.View.IsReadOnly = true;
+        UiHelpers.Pump();
+        ui.View.IsReadOnly = false;
+        UiHelpers.Pump();
+        Assert.Same(ui.Option("MySQL"), ui.Focused);
+        Assert.Empty(ui.Answers);
+        ui.Window.Close();
+    }
+
+    [AvaloniaFact]
+    public void A_card_hidden_while_the_frame_waits_for_the_typing_takes_no_key()
+    {
+        var now = new DateTimeOffset(2026, 12, 5, 10, 0, 0, TimeSpan.Zero);
+        var clock = new ManualClock();
+        var c = new ChatConversation { Clock = () => now };
+        var ui = Open(c, clock);
+        c.Apply(Asked("q1"));
+        c.Apply(Asked("q2"));
+        UiHelpers.Pump();
+        PastThePause(ui, clock);
+        UiHelpers.Input(ui.View).Focus();
+        UiHelpers.Type(ui.Window, "half a thought");                                   // typing in the reply box...
+        var close = UiHelpers.ButtonWithText(ui.Prompt, "Close");
+        close.Focus(NavigationMethod.Tab);                                             // ...and the keyboard on the card's ×
+        c.AnswerPermission(c.CurrentPermission!, PermissionDecision.Deny, AskUserQuestion.DeclineMessage);
+        UiHelpers.Pump();
+        Assert.Equal("q2", ui.Prompt.Request!.RequestId);                              // the next question waits for the typing
+        Assert.False(ui.Prompt.ShowsQuestion);
+        Assert.False(ui.Card.IsEffectivelyVisible);
+        Assert.Same(close, ui.Focused);                                                // Avalonia leaves the keyboard on it, hidden
+
+        foreach (var key in new[] { Key.Right, Key.Down, Key.D1, Key.Enter, Key.Escape })
+            ui.Press(key);                                                             // on the hidden ×: nothing moves, nothing answers
+
+        Assert.Equal(0, ui.Tab);
+        Assert.Empty(ui.Draft.Chosen(0));
+        Assert.Single(ui.Answers);                                                     // the first question's only
+        now = now.AddMilliseconds(1500);                                               // the typing paused: the card comes
+        ui.Prompt.Tick();
+        UiHelpers.Pump();
+        Assert.True(ui.Prompt.ShowsQuestion);
+        Assert.Equal(0, ui.Tab);
+        Assert.Same(ui.Option("PostgreSQL"), ui.Focused);                              // and the keyboard with it
+        ui.Window.Close();
+    }
+
+    // ---- what the screen reader reads ----
+
+    [AvaloniaFact]
+    public void The_options_are_read_as_radio_buttons_or_check_boxes_with_their_state()
+    {
+        var c = new ChatConversation();
+        var ui = Open(c, new ManualClock());                                           // no advance comes on its own
+        c.Apply(Asked("q1"));
+        UiHelpers.Pump();
+        UiHelpers.Click(ui.Window, ui.Option("SQLite"));
+
+        foreach (var (label, chosen) in new[] { ("PostgreSQL", false), ("SQLite", true), ("MySQL", false), ("Other", false) })
+        {
+            var peer = ControlAutomationPeer.CreatePeerForElement(ui.Option(label));
+            Assert.Equal(AutomationControlType.RadioButton, peer.GetAutomationControlType());
+            Assert.Equal(label, peer.GetName());
+            Assert.Equal(chosen ? ToggleState.On : ToggleState.Off, Assert.IsAssignableFrom<IToggleProvider>(peer).ToggleState);
+            Assert.Equal(chosen, Assert.IsAssignableFrom<ISelectionItemProvider>(peer).IsSelected);
+        }
+
+        UiHelpers.Click(ui.Window, ui.TabOf("Checks"));
+        UiHelpers.Click(ui.Window, ui.Option("Lint"));
+        foreach (var (label, chosen) in new[] { ("Unit tests", false), ("Lint", true), ("Build", false), ("Other", false) })
+        {
+            var peer = ControlAutomationPeer.CreatePeerForElement(ui.Option(label));
+            Assert.Equal(AutomationControlType.CheckBox, peer.GetAutomationControlType());
+            Assert.Equal(label, peer.GetName());
+            Assert.Equal(chosen ? ToggleState.On : ToggleState.Off, Assert.IsAssignableFrom<IToggleProvider>(peer).ToggleState);
+        }
+        ui.Window.Close();
+    }
+
+    // ---- a file dropped ----
+
+    [AvaloniaFact]
+    public void A_file_dropped_while_a_question_is_open_is_ignored()
+    {
+        var c = new ChatConversation();
+        var ui = Open(c);
+        var overlay = UiHelpers.DropOverlay(ui.View);
+        var file = new AttachmentTests.FakeFile("one.png", UiHelpers.Png(8, 8));
+        var files = UiHelpers.Dragged(file);
+        c.Apply(Asked("q1"));
+        UiHelpers.Pump();
+
+        foreach (var over in new Interactive[] { UiHelpers.ItemList(ui.View), ui.Card, UiHelpers.Input(ui.View) })
+        {
+            UiHelpers.Drag(DragDrop.DragEnterEvent, files, over);
+            var step = UiHelpers.Drag(DragDrop.DragOverEvent, files, over);
+            UiHelpers.Pump();
+            Assert.False(overlay.IsVisible);                                           // no "Drop to attach as context"
+            Assert.Equal(DragDropEffects.None, step.DragEffects);                      // nor does the view accept it
+            UiHelpers.Drag(DragDrop.DropEvent, files, over);
+        }
+        UiHelpers.Settle();
+        Assert.Empty(c.Attachments);
+        Assert.Equal(0, file.Opens);                                                   // not even read
+        Assert.DoesNotContain("Drop to attach as context", UiHelpers.Texts(ui.View));
+        Assert.True(ui.Prompt.ShowsQuestion);
+        Assert.Empty(ui.Answers);
+
+        UiHelpers.Click(ui.Window, UiHelpers.ButtonWithText(ui.Prompt, "Close"));      // declined: a drop attaches again
+        UiHelpers.Pump();
+        Assert.Null(c.CurrentPermission);
+        UiHelpers.Drag(DragDrop.DragEnterEvent, files, UiHelpers.ItemList(ui.View));
+        Assert.True(overlay.IsVisible);
+        UiHelpers.Drag(DragDrop.DropEvent, files, UiHelpers.ItemList(ui.View));
+        UiHelpers.PumpUntil(() => c.Attachments.Count == 1);
+        ui.Window.Close();
+    }
+
+    // ---- the recording ----
+
+    [AvaloniaFact]
+    public void The_recorded_question_is_answered_with_the_keyboard()
+    {
+        // the recording played up to the line that asks (its tool result would take the request away)
+        var c = new ChatConversation();
+        foreach (var line in FixtureFiles.StreamLines("question-answered"))
+        {
+            c.AppendLine(line);
+            if (line.Contains("\"can_use_tool\"")) break;
+        }
+        var ui = Open(c);
+        UiHelpers.Pump();
+        Assert.Same(ui.Option("PostgreSQL"), ui.Focused);                              // the keyboard is on the card from the start
+
+        ui.Press(Key.Space);                                                           // PostgreSQL
+        ui.Press(Key.Right);                                                           // "Checks"
+        ui.Press(Key.Down);
+        ui.Press(Key.Space);                                                           // Lint
+        ui.Press(Key.Up);
+        ui.Press(Key.Enter);                                                           // Unit tests, after it
+        ui.Press(Key.D1);
+
+        var answer = Assert.Single(ui.Answers);
+        Assert.Equal("77fde018-913a-467b-bbea-73675b40e7ab", answer.Request.RequestId);
+        Assert.Equal(PermissionDecision.Allow, answer.Decision);
+        Assert.Equal(RecordedAnswers, answer.Answers);                                 // as the mouse answers it
+        ui.Window.Close();
+    }
+}

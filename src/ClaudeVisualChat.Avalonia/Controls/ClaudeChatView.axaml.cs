@@ -378,6 +378,7 @@ public partial class ClaudeChatView : UserControl
         Announcer.IsPaused = () => AgentMap.IsVisible || ContextPanel.IsVisible || UsagePanel.IsVisible || DiffViewer.IsOpen
             || Preview.IsVisible || Feedback.IsOpen;
         _announcements = new AnnouncementFeed(Announcer, () => Strings, () => IsReadOnly);
+        Prompt.Announce = Announcer.Announce; // what the question card has to say ("Answer needed…", "Pause typing…") goes there too
         AddHandler(KeyDownEvent, OnPreviewKeyDown, RoutingStrategies.Tunnel);
         AddHandler(KeyDownEvent, OnKeyDownNotTaken, RoutingStrategies.Bubble);
         // a touch that stops the list while it moves after a fling only stops it, as in the phone's own lists: the path or link under
@@ -806,8 +807,11 @@ public partial class ClaudeChatView : UserControl
     /// <summary>Bumped by every step of a drag that shows the overlay and by every hiding of it: a hide waiting its turn is for the step it was made at.</summary>
     private int _dragStep;
 
-    /// <summary>The view takes a drop of files unless it is read-only; the reply box's own handlers are gone, this one attaches what falls on it.</summary>
-    private bool TakesDrop(DragEventArgs e) => _attached && !IsReadOnly && AttachFiles.Carries(e.Data);
+    /// <summary>
+    /// The view takes a drop of files unless it is read-only or a question's card is on screen (an answer takes no file, and none
+    /// goes to the reply box behind it); the reply box's own handlers are gone, this one attaches what falls on it.
+    /// </summary>
+    private bool TakesDrop(DragEventArgs e) => _attached && !IsReadOnly && !Prompt.ShowsQuestion && AttachFiles.Carries(e.Data);
 
     private void OnDragEnter(object? sender, DragEventArgs e)
     {

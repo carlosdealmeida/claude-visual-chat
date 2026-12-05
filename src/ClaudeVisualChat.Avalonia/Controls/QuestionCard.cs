@@ -21,9 +21,10 @@ namespace ClaudeVisualChat.Controls;
 /// user chose lives in a <see cref="QuestionDraft"/>, one for each request: a request whose questions cannot be read, or that came
 /// with its answers, has none, says "No questions provided" and can only be declined. The frame keeps what it does for any request
 /// (the fold, the pause before an answer counts, the clock and its timer, the wait for the typing in the reply box, the count of the
-/// queue) and sends the two answers the card raises.
+/// queue, Esc) and sends the two answers the card raises. The keys, the guard for the typing and where the keyboard goes are in
+/// QuestionCard.Keys.cs.
 /// </summary>
-internal sealed class QuestionCard : UserControl
+internal sealed partial class QuestionCard : UserControl
 {
     /// <summary>How long after a single choice on a question that is not the last the card moves on to the next tab.</summary>
     internal static readonly TimeSpan AdvanceTime = TimeSpan.FromMilliseconds(300);
@@ -39,6 +40,10 @@ internal sealed class QuestionCard : UserControl
 
     private static readonly StyledProperty<ChatStrings> StringsProperty =
         ClaudeChatView.StringsProperty.AddOwner<QuestionCard>();
+
+    /// <summary>The view is read-only: the card is hidden, and the frame keeps its request (see <see cref="Request"/>).</summary>
+    private static readonly StyledProperty<bool> ViewIsReadOnlyProperty =
+        ClaudeChatView.ViewIsReadOnlyProperty.AddOwner<QuestionCard>();
 
     /// <summary>The card's font, the em of the area's height: the theme's <c>ClaudeChat.PromptFontSize</c>, followed as it changes.</summary>
     private static readonly StyledProperty<double> EmProperty =
@@ -179,6 +184,7 @@ internal sealed class QuestionCard : UserControl
         root.Children.Add(_submit);
         root.Children.Add(_hint);
         Content = root;
+        ListenToKeys();
 
         Bind(EmProperty, this.GetResourceObservable("ClaudeChat.PromptFontSize"));
         Label();
@@ -199,9 +205,11 @@ internal sealed class QuestionCard : UserControl
     internal event Action? TicksNeeded;
 
     /// <summary>
-    /// The question on screen. A new request gets a new draft, on its first tab; the card keeps the draft of the last one while this
-    /// is null (the view left the window, or went read-only), and replaces it only for a different request. Any change drops an
-    /// advance on its way: it was the last request's.
+    /// The question on screen, or null while the request on screen is no question (or there is none). A new request gets a new draft,
+    /// on its first tab, and only a different request replaces it: the draft stays with its request through a null, and while the view
+    /// is away (out of the window, or read-only), where the frame keeps the request and hands the same one back. Any change drops an
+    /// advance on its way (it was the last request's), and so does the card leaving the window or the view going read-only: the card
+    /// comes back on the tab it showed.
     /// </summary>
     internal PendingPermission? Request
     {
@@ -211,6 +219,7 @@ internal sealed class QuestionCard : UserControl
             if (ReferenceEquals(value, _request)) return;
             _request = value;
             CancelAdvance();
+            StopPausing(); // a send held for the typing was the last request's
             if (value != null && !ReferenceEquals(value, _draftRequest))
             {
                 _draftRequest = value;
@@ -276,12 +285,19 @@ internal sealed class QuestionCard : UserControl
         }
     }
 
-    /// <summary>An advance to the next tab is on its way: the frame's timer has to tick (<see cref="Tick"/>).</summary>
-    internal bool NeedsTicks => _advanceAt != null;
+    /// <summary>
+    /// An advance to the next tab is on its way, or a send held for the typing has its hint up: the frame's timer has to tick
+    /// (<see cref="Tick"/>).
+    /// </summary>
+    internal bool NeedsTicks => _advanceAt != null || _pausing;
 
-    /// <summary>The frame's tick: a single choice made <see cref="AdvanceTime"/> ago moves the card on to the next tab.</summary>
+    /// <summary>
+    /// The frame's tick: once the typing paused, the hint is "Esc to cancel" again; a single choice made <see cref="AdvanceTime"/> ago
+    /// moves the card on to the next tab.
+    /// </summary>
     internal void Tick()
     {
+        if (_pausing && !TypingGuardHolds) StopPausing();
         if (_advanceAt is not { } at || Clock.Now < at) return;
         _advanceAt = null;
         if (_draft is { } draft && draft.Current == _advanceFrom && !draft.IsLast) draft.Current = _advanceFrom + 1;
@@ -309,6 +325,23 @@ internal sealed class QuestionCard : UserControl
         base.OnPropertyChanged(change);
         if (change.Property == StringsProperty) Label();
         else if (change.Property == EmProperty) UpdateAreaHeight();
+        else if (change.Property == ViewIsReadOnlyProperty && change.GetNewValue<bool>()) DropPending(); // hidden, the frame's timer runs on
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromVisualTree(e);
+        DropPending(); // out of the window no tick comes, and the frame hands the same request back
+    }
+
+    /// <summary>
+    /// The view is away: what was on its way (an advance, the hint of a send held for the typing) is dropped, so the card comes back
+    /// on the tab it showed, with what was chosen.
+    /// </summary>
+    private void DropPending()
+    {
+        CancelAdvance();
+        StopPausing();
     }
 
     private void SetDraft(QuestionDraft? draft)
@@ -325,8 +358,10 @@ internal sealed class QuestionCard : UserControl
         if (_draft == null) return;
         if (_draft.Current != _shown)
         {
+            var follows = KeyboardFollows(out var method); // asked before the rows that may have the keyboard go
             CancelAdvance(); // another tab: what was on its way from this one is no longer wanted
             ShowQuestion();
+            if (follows) FocusStart(method);
         }
         else
         {
@@ -436,10 +471,11 @@ internal sealed class QuestionCard : UserControl
     }
 
     /// <summary>
-    /// A row clicked, before the pause too: the draft chooses it. A single choice on a question that is not the last moves on to the
-    /// next tab <see cref="AdvanceTime"/> later; "Other" never does, and takes the keyboard to its field once chosen.
+    /// A row clicked, before the pause too, or chosen with a key: the draft chooses it. A click on a single choice of a question that
+    /// is not the last moves on to the next tab <see cref="AdvanceTime"/> later (<paramref name="advance"/>; a key only chooses, and
+    /// Enter on the chosen option moves on); "Other" never does, and takes the keyboard to its field once chosen.
     /// </summary>
-    private void Choose(int question, string? label)
+    private void Choose(int question, string? label, bool advance = true)
     {
         var draft = _draft;
         if (draft == null || question != _shown) return;
@@ -451,7 +487,7 @@ internal sealed class QuestionCard : UserControl
             return;
         }
         draft.Choose(question, label);
-        if (!draft.Questions[question].MultiSelect && !draft.IsLast) StartAdvance(question);
+        if (advance && !draft.Questions[question].MultiSelect && !draft.IsLast) StartAdvance(question);
     }
 
     /// <summary>The rows as the draft has them, and "Other"'s field with its text while "Other" is chosen.</summary>
@@ -468,11 +504,13 @@ internal sealed class QuestionCard : UserControl
 
     /// <summary>
     /// What is typed in "Other"'s field goes to the draft, which keeps it as it can be sent: when it keeps something else (a text the
-    /// box's limit cut inside a pair, half a pair from a paste), the field gets the draft's text back, with the caret at its end.
+    /// box's limit cut inside a pair, half a pair from a paste), the field gets the draft's text back, with the caret at its end. The
+    /// typing counts for the guard of a send from the keyboard.
     /// </summary>
     private void OnFieldChanged()
     {
         if (_writingField || _draft is not { } draft || _shown < 0) return;
+        _fieldTypedAt = Clock.Now;
         var typed = _field.Text ?? "";
         draft.SetTyped(_shown, typed);
         WriteField(draft.Typed(_shown));
@@ -553,7 +591,7 @@ internal sealed class QuestionCard : UserControl
     {
         var strings = Strings;
         _submitText.Text = strings.QuestionSubmit;
-        _hint.Text = strings.PermissionEscToCancel;
+        UpdateHint();
         _empty.Text = strings.QuestionNoQuestions;
         _field.Watermark = strings.QuestionTypeYourAnswer;
         AutomationProperties.SetName(_close, strings.QuestionClose);

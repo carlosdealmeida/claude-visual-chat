@@ -197,6 +197,7 @@ internal partial class PermissionPrompt : UserControl
         Questions.Declined += OnQuestionsDeclined;
         Questions.FoldClicked += () => SetFolded(!_folded);
         Questions.TicksNeeded += UpdateTimer;
+        Questions.TypedInReplyBox = TypedJustNow; // its guard for the typing counts the reply box as the wait for the typing does
         DetailsButton.PropertyChanged += (_, e) =>
         {
             if (e.Property == ToggleButton.IsCheckedProperty) UpdateDetails();
@@ -312,14 +313,24 @@ internal partial class PermissionPrompt : UserControl
     internal Func<DateTimeOffset?>? LastTyped { get; set; }
 
     /// <summary>
+    /// Says a sentence to the screen reader: the view hands over its live region, and the question card says through it that an
+    /// answer is needed or that the typing must pause.
+    /// </summary>
+    internal Action<string>? Announce
+    {
+        get => Questions.Announce;
+        set => Questions.Announce = value;
+    }
+
+    /// <summary>
     /// True while the desktop's card is folded to its title, so that the conversation behind it can be read (the button at its top
     /// right). It belongs to the request: a new one appears unfolded. The touch layout's request does not fold.
     /// </summary>
     internal bool IsFolded => _folded;
 
     /// <summary>
-    /// True while the timer runs: the desktop's card arming, or waiting for the typing to pause; the question card arming, or
-    /// moving on to its next tab.
+    /// True while the timer runs: the desktop's card arming, or waiting for the typing to pause; the question card arming, moving on
+    /// to its next tab, or with the hint of a send held for the typing up.
     /// </summary>
     internal bool IsTicking => _timer.IsEnabled;
 
@@ -392,21 +403,22 @@ internal partial class PermissionPrompt : UserControl
 
     /// <summary>
     /// Puts the keyboard on the option Enter starts on (option 1, or the desktop card's "No" with <c>default_to_no</c>), so Enter
-    /// and the digits answer at once. Not while the card waits for the typing in the reply box.
+    /// and the digits answer at once; a question's on its card's chosen option, or its first (<see cref="QuestionCard.FocusStart()"/>).
+    /// Not while the card waits for the typing in the reply box.
     /// </summary>
     internal void FocusFirstOption()
     {
         if (_waiting) return;
-        if (_folded)
+        if (_folded && !IsQuestion)
         {
-            FoldButton.Focus(NavigationMethod.Tab); // folded, only the button is left to have it
+            FoldButton.Focus(NavigationMethod.Tab); // folded, only the button is left to have it (a question's is in its card's bar)
             return;
         }
         // a prompt never shown before has no template yet, so its buttons are not on screen: lay it out first
         if (!YesButton.IsAttachedToVisualTree()) TopLevel.GetTopLevel(this)?.UpdateLayout();
         if (YesButton.IsAttachedToVisualTree())
         {
-            StartOption.Focus(NavigationMethod.Tab);
+            FocusStart();
             return;
         }
         // asked inside a layout pass (a view built by a template), where laying out again does nothing: the
@@ -414,8 +426,15 @@ internal partial class PermissionPrompt : UserControl
         var request = _request;
         Dispatcher.UIThread.Post(() =>
         {
-            if (request != null && ReferenceEquals(request, _request) && !_waiting) StartOption.Focus(NavigationMethod.Tab);
+            if (request != null && ReferenceEquals(request, _request) && !_waiting) FocusStart();
         }, DispatcherPriority.Loaded);
+    }
+
+    /// <summary>The keyboard to where the card on screen starts: a question's to its card, any other's to <see cref="StartOption"/>.</summary>
+    private void FocusStart()
+    {
+        if (IsQuestion) Questions.FocusStart();
+        else StartOption.Focus(NavigationMethod.Tab);
     }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
@@ -448,7 +467,7 @@ internal partial class PermissionPrompt : UserControl
         if (ImeKeys.IsComposing(e)) return; // the input method's key is no answer key held down
         if (_request == null || e.KeyModifiers != KeyModifiers.None) return;
         var digit = !_folded && OptionOf(e.Key) != 0; // folded, the digits are the page's
-        if (digit && InDenyField) return; // text in the field, free to repeat
+        if (digit && (InDenyField || Questions.InTextField)) return; // text in a field, free to repeat
         if (digit || e.Key == Key.Enter) _heldKey = e.Key; // Enter clicks the focused option
     }
 
@@ -499,13 +518,42 @@ internal partial class PermissionPrompt : UserControl
     {
         base.OnKeyDown(e);
         if (ImeKeys.IsComposing(e)) return; // the input method's key answers nothing
-        // only plain keys: Ctrl+1 and the like belong to the app, and what is typed in the field is text; a folded card has no
-        // answers, so the keys, Esc too, go on to the page. Nor does a question: the digits, Esc and the arrows of these options
-        // would answer the request with options it never showed
-        if (e.Handled || _request == null || e.KeyModifiers != KeyModifiers.None || InDenyField || _folded || IsQuestion)
+        // only plain keys: Ctrl+1 and the like belong to the app; a folded card has no answers, so the keys, Esc too, go on to the page
+        if (e.Handled || _request == null || e.KeyModifiers != KeyModifiers.None || _folded) return;
+        if (IsQuestion)
+        {
+            OnQuestionKeyDown(e);
             return;
+        }
+        if (InDenyField) return; // what is typed in the field is text
         if (IsTouch) OnTouchKeyDown(e);
         else OnCardKeyDown(e);
+    }
+
+    /// <summary>
+    /// A question's keys are its card's (QuestionCard.Keys.cs) but Esc, which is the frame's as for any request: anywhere in the card
+    /// but "Other"'s field it declines the question (<see cref="Escape"/>), and in the field it declines nothing and goes no further.
+    /// The keys of the permission card's options answer nothing here: hidden, they may still have the keyboard, and would answer the
+    /// question with options it never showed.
+    /// </summary>
+    private void OnQuestionKeyDown(KeyEventArgs e)
+    {
+        if (e.Key != Key.Escape || !ShowsQuestion || !Questions.IsKeyboardFocusWithin) return;
+        if (!Questions.InTextField) Escape(e, OnQuestionsDeclined);
+        else if (!PanelOpen) e.Handled = true; // swallowed, so the reply box does not stop Claude with it; a panel on top closes first
+    }
+
+    /// <summary>
+    /// Esc on the desktop's card: an open panel is on top, and the view closes it first; too soon after the card came, Esc is only
+    /// taken; after the pause it refuses (<paramref name="refuse"/>), and a held Esc refuses once.
+    /// </summary>
+    private void Escape(KeyEventArgs e, Action refuse)
+    {
+        if (PanelOpen) return; // the panel is on top: the view closes it first
+        e.Handled = true;
+        if (!Settled) return;
+        _heldKey = Key.Escape; // a held Esc refuses once
+        refuse();
     }
 
     /// <summary>
@@ -529,11 +577,7 @@ internal partial class PermissionPrompt : UserControl
         }
         if (e.Key == Key.Escape)
         {
-            if (PanelOpen) return; // the panel is on top: the view closes it first
-            e.Handled = true;
-            if (!Settled) return;
-            _heldKey = Key.Escape; // a held Esc refuses once
-            Refuse();
+            Escape(e, Refuse);
             return;
         }
         var digit = OptionOf(e.Key);
