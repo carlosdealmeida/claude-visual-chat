@@ -724,6 +724,7 @@ public partial class ClaudeChatView : UserControl
             }
             Sticky.CapHeight = Math.Max(0, StickyCap * Bounds.Height);
             Prompt.ViewHeight = Bounds.Height; // the permission card is 70 % of the view at most
+            Prompt.ViewWidth = Bounds.Width; // the question card's preview goes beside its options, or under them
             AutoNotice.ViewSize = Bounds.Size; // the view's own size, in either layout
             PlaceBookmarks();
         }

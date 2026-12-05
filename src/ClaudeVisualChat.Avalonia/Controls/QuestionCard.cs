@@ -22,7 +22,7 @@ namespace ClaudeVisualChat.Controls;
 /// with its answers, has none, says "No questions provided" and can only be declined. The frame keeps what it does for any request
 /// (the fold, the pause before an answer counts, the clock and its timer, the wait for the typing in the reply box, the count of the
 /// queue, Esc) and sends the two answers the card raises. The keys, the guard for the typing and where the keyboard goes are in
-/// QuestionCard.Keys.cs.
+/// QuestionCard.Keys.cs; the preview of the option highlighted, beside the options or under them, in QuestionCard.Preview.cs.
 /// </summary>
 internal sealed partial class QuestionCard : UserControl
 {
@@ -174,13 +174,15 @@ internal sealed partial class QuestionCard : UserControl
         _submit.Click += (_, _) => Submit();
         _hint.Classes.Add("ClaudeChatPermissionHint");
 
-        // the area takes what the bar, the button and the hint leave, when the frame's 70 % of the view binds
+        // the area, with the preview beside or under it, takes what the bar, the button and the hint leave, when the frame's 70 % of
+        // the view binds
+        BuildPreview();
         var root = new Grid { RowDefinitions = new RowDefinitions("Auto,*,Auto,Auto") };
-        Grid.SetRow(_body, 1);
+        Grid.SetRow(_layout, 1);
         Grid.SetRow(_submit, 2);
         Grid.SetRow(_hint, 3);
         root.Children.Add(_bar);
-        root.Children.Add(_body);
+        root.Children.Add(_layout);
         root.Children.Add(_submit);
         root.Children.Add(_hint);
         Content = root;
@@ -208,8 +210,8 @@ internal sealed partial class QuestionCard : UserControl
     /// The question on screen, or null while the request on screen is no question (or there is none). A new request gets a new draft,
     /// on its first tab, and only a different request replaces it: the draft stays with its request through a null, and while the view
     /// is away (out of the window, or read-only), where the frame keeps the request and hands the same one back. Any change drops an
-    /// advance on its way (it was the last request's), and so does the card leaving the window or the view going read-only: the card
-    /// comes back on the tab it showed.
+    /// advance on its way, and a change of the preview the mouse asked for (they were the last request's), and so does the card leaving
+    /// the window or the view going read-only: the card comes back on the tab and the option it showed.
     /// </summary>
     internal PendingPermission? Request
     {
@@ -219,6 +221,7 @@ internal sealed partial class QuestionCard : UserControl
             if (ReferenceEquals(value, _request)) return;
             _request = value;
             CancelAdvance();
+            CancelHover();
             StopPausing(); // a send held for the typing was the last request's
             if (value != null && !ReferenceEquals(value, _draftRequest))
             {
@@ -286,18 +289,20 @@ internal sealed partial class QuestionCard : UserControl
     }
 
     /// <summary>
-    /// An advance to the next tab is on its way, or a send held for the typing has its hint up: the frame's timer has to tick
-    /// (<see cref="Tick"/>).
+    /// An advance to the next tab is on its way, a send held for the typing has its hint up, or the preview waits for the mouse to
+    /// rest on an option: the frame's timer has to tick (<see cref="Tick"/>).
     /// </summary>
-    internal bool NeedsTicks => _advanceAt != null || _pausing;
+    internal bool NeedsTicks => _advanceAt != null || _pausing || _hoverAt != null;
 
     /// <summary>
-    /// The frame's tick: once the typing paused, the hint is "Esc to cancel" again; a single choice made <see cref="AdvanceTime"/> ago
-    /// moves the card on to the next tab.
+    /// The frame's tick: once the typing paused, the hint is "Esc to cancel" again; the option the mouse rested on for
+    /// <see cref="HoverTime"/> is the one the preview shows; a single choice made <see cref="AdvanceTime"/> ago moves the card on to the
+    /// next tab.
     /// </summary>
     internal void Tick()
     {
         if (_pausing && !TypingGuardHolds) StopPausing();
+        TickHover();
         if (_advanceAt is not { } at || Clock.Now < at) return;
         _advanceAt = null;
         if (_draft is { } draft && draft.Current == _advanceFrom && !draft.IsLast) draft.Current = _advanceFrom + 1;
@@ -335,13 +340,14 @@ internal sealed partial class QuestionCard : UserControl
     }
 
     /// <summary>
-    /// The view is away: what was on its way (an advance, the hint of a send held for the typing) is dropped, so the card comes back
-    /// on the tab it showed, with what was chosen.
+    /// The view is away: what was on its way (an advance, the hint of a send held for the typing, a change of the preview) is dropped,
+    /// so the card comes back on the tab and the option it showed, with what was chosen.
     /// </summary>
     private void DropPending()
     {
         CancelAdvance();
         StopPausing();
+        CancelHover();
     }
 
     private void SetDraft(QuestionDraft? draft)
@@ -431,6 +437,7 @@ internal sealed partial class QuestionCard : UserControl
         {
             _shown = -1;
             _field.IsVisible = false;
+            UpdatePreview();
             return;
         }
         var index = draft.Current;
@@ -441,6 +448,7 @@ internal sealed partial class QuestionCard : UserControl
         AddRow(index, asked.MultiSelect, null, null);
         _options.Children.Add(_field);
         UpdateChoices();
+        UpdatePreview(); // on its first option
     }
 
     /// <summary>A row of the question: a radio button for a single choice, a check box for a multiple one; null is "Other".</summary>
@@ -460,6 +468,7 @@ internal sealed partial class QuestionCard : UserControl
         row.Classes.Add("ClaudeChatQuestionOption");
         AutomationProperties.SetName(row, text.Text);
         row.Click += (_, _) => Choose(question, label);
+        WatchHighlight(row);
         if (label == null)
         {
             row.Classes.Add("other");
@@ -561,21 +570,23 @@ internal sealed partial class QuestionCard : UserControl
         _fold.Classes.Set("folded", _folded);
         AutomationProperties.SetName(_fold, name);
         ToolTip.SetTip(_fold, name);
-        _body.IsVisible = !_folded;
+        _layout.IsVisible = !_folded; // the options and the preview
         _submit.IsVisible = !_folded;
         _hint.IsVisible = !_folded;
     }
 
     /// <summary>
-    /// The question area's most height: the extension's clamp(4em, 70vh - 8.5em, 40vh), the em being the card's font. No ceiling
-    /// while the view's height is unknown; the frame's own (70 % of the view) holds anyway.
+    /// The question area's most height: the extension's clamp(4em, 70vh - 8.5em, 40vh), the em being the card's font, or the
+    /// preview's heights when the question shows one (<see cref="SizeAroundPreview"/>). No ceiling while the view's height is unknown;
+    /// the frame's own (70 % of the view) holds anyway.
     /// </summary>
     private void UpdateAreaHeight()
     {
         var em = GetValue(EmProperty);
-        _area.MaxHeight = _viewHeight > 0
+        var cap = _viewHeight > 0
             ? Math.Max(AreaMinEm * em, Math.Min(AreaViewShare * _viewHeight - AreaLessEm * em, AreaMaxShare * _viewHeight))
             : double.PositiveInfinity;
+        if (!SizeAroundPreview(em, cap)) _area.MaxHeight = cap;
     }
 
     /// <summary>The lines over and under the question show the widget's border where there is more to scroll to, as the reason's do.</summary>
@@ -598,6 +609,7 @@ internal sealed partial class QuestionCard : UserControl
         ToolTip.SetTip(_close, strings.QuestionClose);
         if (_otherText != null) _otherText.Text = strings.QuestionOther;
         if (_otherRow != null) AutomationProperties.SetName(_otherRow, strings.QuestionOther);
+        ShowHighlight(); // the preview's caption of "Other", its name and "No preview for this option"
         UpdateFold();
     }
 }

@@ -900,6 +900,16 @@ internal partial class PermissionPrompt : UserControl
         }
     }
 
+    /// <summary>
+    /// The width of the view the card is in (<see cref="ClaudeChatView"/> hands it over as it changes): the question card's preview is
+    /// beside the options from <see cref="QuestionCard.BesideWidth"/>, and under them below it.
+    /// </summary>
+    internal double ViewWidth
+    {
+        get => Questions.ViewWidth;
+        set => Questions.ViewWidth = value;
+    }
+
     /// <summary>The most of the view the desktop's card takes (the extension's 70vh); the touch layout's has no ceiling.</summary>
     private const double CardMaxShare = 0.7;
 
