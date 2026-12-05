@@ -63,7 +63,8 @@ internal interface IPromptClock
 /// An <c>AskUserQuestion</c> request is the question card (<see cref="QuestionCard"/>), in the parts' place, with its fold button in
 /// its bar of tabs. The frame keeps what it does for any request (the fold, the pause, the clock and its timer, the wait for the
 /// typing, which says "Waiting for your answer…") and sends the answers the card raises; the permission card's keys and buttons,
-/// hidden, answer nothing then.
+/// hidden, answer nothing then. In the touch layout the question card keeps its structure, with that layout's targets, pause and
+/// no fold (QuestionCard.Touch.cs); the host's back button does not decline it (<see cref="CloseDenyFieldIfOpen"/>).
 /// </para>
 /// <para>
 /// In the touch layout (pseudo-class <c>:touch</c>) the request is the 0.5.0 one: the title is a short question ("Edit

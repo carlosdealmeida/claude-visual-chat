@@ -20,6 +20,9 @@
   <x:Double x:Key="ClaudeChat.PromptFontSize">15</x:Double>               <!-- the permission request -->
   <x:Double x:Key="ClaudeChat.PromptLineHeight">22.5</x:Double>
   <x:Double x:Key="ClaudeChat.PromptCodeFontSize">13</x:Double>
+  <x:Double x:Key="ClaudeChat.QuestionTextFontSize">14.25</x:Double>     <!-- .95em of the request: the question card's question -->
+  <x:Double x:Key="ClaudeChat.QuestionLabelFontSize">13.5</x:Double>     <!-- .9em: an option's label, "Other"'s field -->
+  <x:Double x:Key="ClaudeChat.QuestionSmallFontSize">12.75</x:Double>    <!-- .85em: the tabs, an option's description -->
 
   <!-- places: the list has less room at the sides; the reply box and the panels have no ceiling, and the scroll bar,
        which a finger does not need, takes no room; the command or the diff of a permission request goes 40 px higher

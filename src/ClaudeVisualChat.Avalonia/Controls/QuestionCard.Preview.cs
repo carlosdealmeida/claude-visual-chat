@@ -110,15 +110,18 @@ internal sealed partial class QuestionCard
     /// A row of the question follows the keyboard and the mouse for the preview. The mouse counts when it moves on the row (it rests there
     /// once it stops): a row that comes under a mouse at rest, as the next question's do after an advance, does not take the preview.
     /// Only the keyboard is remembered for where it comes back (<see cref="KeyboardRow"/>): the mouse moves the preview and nothing else.
+    /// A click or a tap highlights its row. In the touch layout only the tap and the keyboard do: the pointer is a finger, which
+    /// rests on a row, or comes down on it (and so gives it the keyboard), to scroll the list.
     /// </summary>
     private void WatchHighlight(ToggleButton row)
     {
-        row.GotFocus += (_, _) =>
+        row.GotFocus += (_, e) =>
         {
             var index = RowOf(row);
             if (index >= 0) _keyboardRow = index;
-            Highlight(index);
+            if (!(IsTouch && e.NavigationMethod == NavigationMethod.Pointer)) Highlight(index);
         };
+        row.Click += (_, _) => Highlight(RowOf(row));
         row.PointerMoved += (_, _) => StartHover(row);
         row.PointerExited += (_, _) =>
         {
@@ -213,10 +216,13 @@ internal sealed partial class QuestionCard
     /// </summary>
     private ToggleButton? KeyboardRow => _previewOn && _keyboardRow >= 0 && _keyboardRow < _rows.Count ? _rows[_keyboardRow].Row : null;
 
-    /// <summary>The mouse came to a row, or moved on it: the preview shows it <see cref="HoverTime"/> later, unless it is the one shown.</summary>
+    /// <summary>
+    /// The mouse came to a row, or moved on it: the preview shows it <see cref="HoverTime"/> later, unless it is the one shown. Not in
+    /// the touch layout, where the preview follows the tap.
+    /// </summary>
     private void StartHover(ToggleButton row)
     {
-        if (!_previewOn) return;
+        if (!_previewOn || IsTouch) return;
         var index = RowOf(row);
         if (index < 0 || index == _highlight)
         {

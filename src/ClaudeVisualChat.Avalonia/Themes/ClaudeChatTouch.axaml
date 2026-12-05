@@ -754,6 +754,48 @@
     <Setter Property="BorderBrush" Value="{DynamicResource ClaudeChat.FocusBorder}" />
   </Style>
 
+  <!-- ===== the question card (an AskUserQuestion request): the tabs, the options and the × are targets of 48 px; "Submit answers" is
+       the first answer above (48 px, across the card, the accent, no number). The code hides the fold button (the card does not
+       fold) and "Esc to cancel" ===== -->
+
+  <!-- the bar: no padding of its own, 6 px into the frame's 12 at the top, 4 px over the question; the tabs 2 px apart (their own
+       8 px beside the header make the gap) -->
+  <Style Selector="controls|PermissionPrompt:touch Border.ClaudeChatQuestionBar">
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="Margin" Value="0,-6,0,4" />
+  </Style>
+  <Style Selector="controls|PermissionPrompt:touch StackPanel.ClaudeChatQuestionTabs">
+    <Setter Property="Spacing" Value="2" />
+  </Style>
+  <Style Selector="controls|PermissionPrompt:touch Button.ClaudeChatQuestionTab">
+    <Setter Property="MinWidth" Value="48" />
+    <Setter Property="MinHeight" Value="48" />
+    <Setter Property="Padding" Value="8,0" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+  </Style>
+  <Style Selector="controls|PermissionPrompt:touch Border.ClaudeChatQuestionBar Button.ClaudeChatQuestionClose">
+    <Setter Property="Width" Value="48" />
+    <Setter Property="Height" Value="48" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="Margin" Value="4,0,0,0" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+  </Style>
+  <!-- an option: 48 px at least, its mark in the middle of its height beside the label (and the description) -->
+  <Style Selector="controls|PermissionPrompt:touch :is(ToggleButton).ClaudeChatQuestionOption">
+    <Setter Property="MinHeight" Value="48" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+  </Style>
+  <Style Selector="controls|PermissionPrompt:touch :is(ToggleButton).ClaudeChatQuestionOption /template/ Border#PART_QuestionMark">
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Margin" Value="0,0,10,0" />
+  </Style>
+  <!-- "Other"'s field: the field above (48 px, 10 px corners), with room over and under its lines as it grows to 120 px -->
+  <Style Selector="controls|PermissionPrompt:touch TextBox.ClaudeChatQuestionField">
+    <Setter Property="Padding" Value="14,12" />
+  </Style>
+
   <!-- ===== the ✕ of the banners over the reply box, of the image preview and of the Agent map (with its back arrow): targets of 44 px
        (the desktop's are 20, 28 and 28) ===== -->
 

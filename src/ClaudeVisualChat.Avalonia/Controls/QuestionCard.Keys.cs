@@ -255,8 +255,15 @@ internal sealed partial class QuestionCard
 
     private bool FieldTypedJustNow => _fieldTypedAt is { } typed && Clock.Now - typed < PermissionPrompt.TypingPause;
 
-    /// <summary>The hint under the button: "Esc to cancel", or "Pause typing, then answer" while a send waits for the typing.</summary>
-    private void UpdateHint() => _hint.Text = _pausing ? Strings.QuestionPauseTyping : Strings.PermissionEscToCancel;
+    /// <summary>
+    /// The hint under the button: "Esc to cancel", or "Pause typing, then answer" while a send waits for the typing. Folded, none; in
+    /// the touch layout only the second, as its permission card says nothing of Esc.
+    /// </summary>
+    private void UpdateHint()
+    {
+        _hint.Text = _pausing ? Strings.QuestionPauseTyping : Strings.PermissionEscToCancel;
+        _hint.IsVisible = !_folded && (_pausing || !IsTouch);
+    }
 
     private void StopPausing()
     {

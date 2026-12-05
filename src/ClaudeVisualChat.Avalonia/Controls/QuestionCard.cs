@@ -22,7 +22,8 @@ namespace ClaudeVisualChat.Controls;
 /// with its answers, has none, says "No questions provided" and can only be declined. The frame keeps what it does for any request
 /// (the fold, the pause before an answer counts, the clock and its timer, the wait for the typing in the reply box, the count of the
 /// queue, Esc) and sends the two answers the card raises. The keys, the guard for the typing and where the keyboard goes are in
-/// QuestionCard.Keys.cs; the preview of the option highlighted, beside the options or under them, in QuestionCard.Preview.cs.
+/// QuestionCard.Keys.cs; the preview of the option highlighted, beside the options or under them, in QuestionCard.Preview.cs; the
+/// touch layout, and the strip the tabs scroll in, in QuestionCard.Touch.cs.
 /// </summary>
 internal sealed partial class QuestionCard : UserControl
 {
@@ -99,7 +100,7 @@ internal sealed partial class QuestionCard : UserControl
     public QuestionCard()
     {
         // the bar: the tabs, then "+N waiting", the fold button and the ×, in the order Tab goes through them. In a narrow pane the
-        // tabs give way, cut at the edge of their column, and never cover the buttons nor take their clicks
+        // tabs scroll sideways in their column (QuestionCard.Touch.cs), and never cover the buttons nor take their clicks
         var foldIcon = new Path();
         foldIcon.Classes.Add("ClaudeChatPermissionFoldIcon");
         _fold.Content = foldIcon;
@@ -115,14 +116,14 @@ internal sealed partial class QuestionCard : UserControl
         _close.Classes.Add("ClaudeChatQuestionClose");
         _close.Click += (_, _) => Decline();
         _tabs.Classes.Add("ClaudeChatQuestionTabs");
-        _tabs.ClipToBounds = true;
+        BuildTabStrip();
         _more.Classes.Add("ClaudeChatPermissionMore"); // as the permission card's, and no stop for Tab
         _more.IsVisible = false;
         Grid.SetColumn(_more, 1);
         Grid.SetColumn(_fold, 2);
         Grid.SetColumn(_close, 3);
         _bar.Classes.Add("ClaudeChatQuestionBar");
-        _bar.Child = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto,Auto"), Children = { _tabs, _more, _fold, _close } };
+        _bar.Child = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto,Auto"), Children = { _tabStrip, _more, _fold, _close } };
 
         // the question and its options, which scroll between the two lines
         _question.Classes.Add("ClaudeChatQuestionText");
@@ -161,6 +162,7 @@ internal sealed partial class QuestionCard : UserControl
         {
             if (e.Property == TextBox.TextProperty) OnFieldChanged();
         };
+        WatchFieldInView();
 
         // "1 Submit answers" and the hint under it
         var number = new TextBlock { Text = "1" };
@@ -331,6 +333,7 @@ internal sealed partial class QuestionCard : UserControl
         if (change.Property == StringsProperty) Label();
         else if (change.Property == EmProperty) UpdateAreaHeight();
         else if (change.Property == ViewIsReadOnlyProperty && change.GetNewValue<bool>()) DropPending(); // hidden, the frame's timer runs on
+        else if (change.Property == LayoutProperty) OnLayoutChanged();
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
@@ -368,6 +371,7 @@ internal sealed partial class QuestionCard : UserControl
             CancelAdvance(); // another tab: what was on its way from this one is no longer wanted
             ShowQuestion();
             if (follows) FocusStart(method);
+            BringCurrentTabIntoView();
         }
         else
         {
@@ -377,11 +381,15 @@ internal sealed partial class QuestionCard : UserControl
         UpdateSubmit();
     }
 
-    /// <summary>One tab for each question, its header cut at 120 px; the tab on view underlined, a tab answered dimmed.</summary>
+    /// <summary>
+    /// One tab for each question, its header cut at 120 px, the strip at its start; the tab on view underlined, a tab answered dimmed.
+    /// A tab that takes the keyboard comes into the strip's sight.
+    /// </summary>
     private void BuildTabs()
     {
         _tabs.Children.Clear();
         _tabButtons.Clear();
+        _tabStrip.SetCurrentValue(ScrollViewer.OffsetProperty, default(Vector));
         var questions = _draft?.Questions ?? Array.Empty<AskedQuestion>();
         for (var i = 0; i < questions.Count; i++)
         {
@@ -393,6 +401,7 @@ internal sealed partial class QuestionCard : UserControl
             tab.Classes.Add("ClaudeChatQuestionTab");
             AutomationProperties.SetName(tab, questions[i].Header);
             tab.Click += (_, _) => ShowTab(index);
+            tab.GotFocus += (_, _) => tab.BringIntoView();
             _tabs.Children.Add(tab);
             _tabButtons.Add(tab);
         }
@@ -562,17 +571,18 @@ internal sealed partial class QuestionCard : UserControl
 
     private void UpdateSubmit() => _submit.IsEnabled = CanSubmit;
 
-    /// <summary>Folded, only the bar is left; the fold button names the other state.</summary>
+    /// <summary>Folded, only the bar is left; the fold button names the other state, and the touch layout, where the card does not fold, has none.</summary>
     private void UpdateFold()
     {
         var name = _folded ? Strings.PermissionExpand : Strings.PermissionCollapse;
         _bar.Classes.Set("folded", _folded);
         _fold.Classes.Set("folded", _folded);
+        _fold.IsVisible = !IsTouch;
         AutomationProperties.SetName(_fold, name);
         ToolTip.SetTip(_fold, name);
         _layout.IsVisible = !_folded; // the options and the preview
         _submit.IsVisible = !_folded;
-        _hint.IsVisible = !_folded;
+        UpdateHint();
     }
 
     /// <summary>
