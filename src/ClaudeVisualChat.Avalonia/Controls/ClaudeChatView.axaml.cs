@@ -246,6 +246,7 @@ public partial class ClaudeChatView : UserControl
 
     private ChatConversation? _tracked;
     private bool _attached;
+    private bool _keyboardLeftTheRequest; // the keyboard was in the request card when the view turned read-only
 
     /// <summary>What the conversation tells the live region; it follows the conversation only while the view is in the window.</summary>
     private readonly AnnouncementFeed _announcements;
@@ -646,6 +647,10 @@ public partial class ClaudeChatView : UserControl
             SetValue(ViewIsReadOnlyProperty, true); // the thumbs under the replies go
             HideDropOverlay();                      // a drag in progress is not taken here, and a new one asks for nothing
             Feedback.Hide();                        // a rating cannot go from here: the box closes, sending nothing
+            // Avalonia leaves the keyboard on a control its ancestor hid: a key (or the Enter of a button) would still reach the
+            // hidden request and answer it, so the keyboard leaves the bottom panel first
+            _keyboardLeftTheRequest = Prompt.IsKeyboardFocusWithin;
+            if (BottomPanel.IsKeyboardFocusWithin) TopLevel.GetTopLevel(this)?.FocusManager?.ClearFocus();
             BottomPanel.IsVisible = false;
             ListFade.IsVisible = false;         // there is no reply box to fade into
             PlanComment.Cancel();               // a plan that cannot be answered here takes no comments
@@ -663,6 +668,8 @@ public partial class ClaudeChatView : UserControl
             PlanDocument.ViewIsReadOnly = false;
             Composer.ViewIsReadOnly = false;
             Prompt.RestartPause(); // a request that came back must not be answered by a stray key
+            if (_keyboardLeftTheRequest && Prompt.Request != null) Prompt.FocusFirstOption(); // and, once the pause is over, answered by the keys again
+            _keyboardLeftTheRequest = false;
         }
         else if (change.Property == FocusViewProperty)
         {

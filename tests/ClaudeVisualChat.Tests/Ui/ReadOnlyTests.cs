@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using System.Text.Json;
 using Avalonia;
@@ -16,6 +17,14 @@ namespace ClaudeVisualChat.Tests.Ui;
 
 public class ReadOnlyTests
 {
+    /// <summary>A clock where a second goes by between any two readings, so no answer ever comes too soon: these tests are not about the pause.</summary>
+    private sealed class SlowClock : IPromptClock
+    {
+        private TimeSpan _now = TimeSpan.FromHours(1);
+
+        public TimeSpan Now => _now += TimeSpan.FromSeconds(1);
+    }
+
     private static ChatConversation WithRequest()
     {
         using var doc = JsonDocument.Parse("{\"command\":\"ls\"}");
@@ -60,7 +69,9 @@ public class ReadOnlyTests
         using var doc = JsonDocument.Parse("{\"plan\":\"# Plan\\n\\n1. Do it\"}");
         var c = new ChatConversation();
         c.Apply(new PermissionRequested("r1", "ExitPlanMode", "ExitPlanMode", null, "tool-r1", doc.RootElement.Clone(), null));
-        var (view, window) = Open(c);
+        var view = new ClaudeChatView { Conversation = c };
+        view.Prompt.Clock = new SlowClock();                                   // the pause is over: only the view being read-only holds the keys back
+        var window = UiHelpers.Show(view);
         var answers = 0;
         c.PermissionAnswered += (_, _) => answers++;
         c.PermissionModeRequested += (_, _) => answers++;
@@ -76,6 +87,62 @@ public class ReadOnlyTests
         UiHelpers.Press(window, Avalonia.Input.Key.Escape);
         Assert.Equal(0, answers);
         Assert.Same(c.PendingPermissions[0], c.CurrentPlan!.Request);          // still in the conversation, only not shown
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void A_read_only_view_answers_no_key_on_the_hidden_request()
+    {
+        var c = WithRequest();
+        var view = new ClaudeChatView { Conversation = c };
+        view.Prompt.Clock = new SlowClock();
+        var window = UiHelpers.Show(view);
+        var events = 0;
+        c.PermissionAnswered += (_, _) => events++;
+        c.PermissionModeRequested += (_, _) => events++;
+        Assert.True(view.Prompt.IsKeyboardFocusWithin); // the keyboard is on an option of the card
+
+        view.IsReadOnly = true;
+        UiHelpers.Pump();
+
+        foreach (var key in new[] { Key.Enter, Key.Space, Key.D1, Key.D2, Key.D3, Key.Escape }) UiHelpers.Press(window, key);
+        Assert.Equal(0, events);
+        Assert.Single(c.PendingPermissions);
+
+        // and with the keyboard in the refusal box, with text in it
+        view.IsReadOnly = false;
+        UiHelpers.Pump();
+        view.Prompt.DenyBox.Focus();
+        UiHelpers.Type(window, "not this");
+        Assert.True(view.Prompt.DenyBox.IsKeyboardFocusWithin);
+
+        view.IsReadOnly = true;
+        UiHelpers.Pump();
+
+        UiHelpers.Press(window, Key.Enter);
+        Assert.Equal(0, events);
+        Assert.Single(c.PendingPermissions);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void Leaving_read_only_gives_the_keyboard_back_to_the_request()
+    {
+        var c = WithRequest();
+        var view = new ClaudeChatView { Conversation = c };
+        view.Prompt.Clock = new SlowClock();
+        var window = UiHelpers.Show(view);
+        var answers = 0;
+        c.PermissionAnswered += (_, _) => answers++;
+        Assert.True(view.Prompt.IsKeyboardFocusWithin);
+
+        view.IsReadOnly = true;
+        UiHelpers.Pump();
+        view.IsReadOnly = false;
+        UiHelpers.Pump();
+
+        UiHelpers.Press(window, Key.D1);
+        Assert.Equal(1, answers);
         window.Close();
     }
 
