@@ -50,8 +50,10 @@ namespace ClaudeVisualChat.Protocol
         }
 
         /// <summary>
-        /// The answer to a <c>can_use_tool</c> request: <c>allow</c> sends the input back unchanged, "allow always"
-        /// also sends the request's suggestions as <c>updatedPermissions</c>, and <c>deny</c> sends the message.
+        /// The answer to a <c>can_use_tool</c> request: <c>allow</c> sends the request's input back as <c>updatedInput</c>,
+        /// unchanged except that the answers of an <c>AskUserQuestion</c> (<see cref="PermissionAnsweredEventArgs.Answers"/>),
+        /// when the event carries them, are added to it as <c>answers</c>, each question with its answer; "allow always" also
+        /// sends the request's suggestions as <c>updatedPermissions</c>, and <c>deny</c> sends the message.
         /// </summary>
         public static string PermissionResponse(PermissionAnsweredEventArgs e)
         {

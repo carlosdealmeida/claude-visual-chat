@@ -201,6 +201,35 @@ public class QuestionReviewTests
     }
 
     [AvaloniaFact]
+    public void A_request_for_the_question_left_open_takes_the_session_ended_mark_away()
+    {
+        var lines = new List<string>();
+        foreach (var line in FixtureFiles.TranscriptLines("question-answered"))
+        {
+            if (line.Contains("\"tool_result\"")) break;
+            lines.Add(line);
+        }
+        var c = new ChatConversation();
+        c.LoadTranscript(lines);
+        var call = Question(c);
+        Assert.True(call.SessionEnded);
+        var (view, window) = Open(c);
+        var row = RowOf(view, call);
+
+        // the session goes on, and the claude asks again for the same call
+        c.Apply(new ClaudeCliProtocol.PermissionRequested(
+            "req-again", AskUserQuestion.ToolName, AskUserQuestion.ToolName, null, call.ToolUseId, call.Input, null));
+        UiHelpers.Pump();
+
+        Assert.False(call.SessionEnded);
+        Assert.Equal(QuestionState.Running, QuestionRow.Of(call).State);              // the running row, while the card is open
+        Assert.Same(c.CurrentPermission, c.PendingPermissions.Single());
+        Assert.DoesNotContain(UiHelpers.Texts(row), t => t.Contains("Session ended before an answer"));
+        Assert.Null(Review(row));
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public void An_interrupted_turn_leaves_no_answer()
     {
         var c = UpToTheRequest("question-answered");

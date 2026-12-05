@@ -596,6 +596,8 @@ respostas com `AnswerQuestions`, que as confere antes (cada pergunta respondida 
 feita) e lança uma exceção antes de o pedido sair da fila se elas não servirem.
 
 ```csharp
+using System.Linq;
+
 conversation.PermissionAnswered += (_, e) => Send(StdinMessages.PermissionResponse(e));
 
 // num app com o próprio cartão:

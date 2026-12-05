@@ -538,8 +538,9 @@ public class QuestionCardKeysTests
         ui.Press(Key.Enter, RawInputModifiers.Shift);
         UiHelpers.Type(ui.Window, "two");
 
-        Assert.Equal("one" + field.NewLine + "two", field.Text);
-        Assert.Equal("one" + field.NewLine + "two", ui.Draft.Typed(0));
+        Assert.Equal("\n", field.NewLine);                                             // as a paste keeps it, on every platform
+        Assert.Equal("one\ntwo", field.Text);
+        Assert.Equal("one\ntwo", ui.Draft.Typed(0));
         Assert.Equal(0, ui.Tab);
         Assert.Empty(ui.Answers);
         UiHelpers.DrawFrames();
@@ -906,6 +907,158 @@ public class QuestionCardKeysTests
             Assert.Equal(label, peer.GetName());
             Assert.Equal(chosen ? ToggleState.On : ToggleState.Off, Assert.IsAssignableFrom<IToggleProvider>(peer).ToggleState);
         }
+        ui.Window.Close();
+    }
+
+    /// <summary>The automation peer of an option row, as a screen reader reaches it.</summary>
+    private static AutomationPeer PeerOf(ToggleButton row) => ControlAutomationPeer.CreatePeerForElement(row);
+
+    [AvaloniaFact]
+    public void A_single_choice_made_through_the_screen_reader_is_the_answer_sent()
+    {
+        var clock = new ManualClock();
+        var c = new ChatConversation();
+        var ui = Open(c, clock);
+        c.Apply(Asked("q1", OneQuestion));
+        UiHelpers.Pump();
+        UiHelpers.Click(ui.Window, ui.Option("PostgreSQL"));                           // A by the mouse...
+
+        Assert.IsAssignableFrom<ISelectionItemProvider>(PeerOf(ui.Option("SQLite"))).Select(); // ...then B by the screen reader
+
+        Assert.Equal(new[] { "SQLite" }, ui.Draft.Chosen(0));
+        Assert.True(ui.Option("SQLite").IsChecked);
+        Assert.False(ui.Option("PostgreSQL").IsChecked);
+        PastThePause(ui, clock);
+        UiHelpers.Click(ui.Window, ui.Submit);
+        var answer = Assert.Single(ui.Answers);
+        Assert.Equal(new[] { new QuestionAnswer(FirstQuestion, "SQLite") }, answer.Answers);
+
+        // with nothing chosen yet, "Other" checked through the screen reader is chosen in the draft
+        c.Apply(Asked("q2", OneQuestion));
+        UiHelpers.Pump();
+        Assert.Equal("q2", ui.Prompt.Request!.RequestId);
+        Assert.IsAssignableFrom<ISelectionItemProvider>(PeerOf(ui.Option("Other"))).Select();
+        Assert.True(ui.Draft.OtherChosen(0));
+        Assert.Empty(ui.Draft.Chosen(0));
+        Assert.NotNull(ui.Field);
+        Assert.IsAssignableFrom<IToggleProvider>(PeerOf(ui.Option("PostgreSQL"))).Toggle();
+        Assert.Equal(new[] { "PostgreSQL" }, ui.Draft.Chosen(0));
+        Assert.False(ui.Draft.OtherChosen(0));
+        Assert.False(ui.Option("Other").IsChecked);
+        clock.Advance(1000);
+        ui.Prompt.Tick();
+        Assert.Equal(0, ui.Tab);                                                       // the only question: nothing to move on to
+        Assert.True(ui.Submit.IsEnabled);                                              // the button follows what the reader checked
+        ui.Window.Close();
+    }
+
+    [AvaloniaFact]
+    public void A_multiple_choice_toggled_through_the_screen_reader_is_in_the_draft_in_its_order()
+    {
+        var clock = new ManualClock();
+        var c = new ChatConversation();
+        var ui = Open(c, clock);
+        c.Apply(Asked("q1"));
+        UiHelpers.Pump();
+        UiHelpers.Click(ui.Window, ui.TabOf("Checks"));
+
+        Assert.IsAssignableFrom<IToggleProvider>(PeerOf(ui.Option("Build"))).Toggle();
+        Assert.IsAssignableFrom<IToggleProvider>(PeerOf(ui.Option("Unit tests"))).Toggle();
+        Assert.Equal(new[] { "Build", "Unit tests" }, ui.Draft.Chosen(1));            // in the order checked
+        Assert.True(ui.Option("Build").IsChecked);
+        Assert.True(ui.Option("Unit tests").IsChecked);
+
+        Assert.IsAssignableFrom<IToggleProvider>(PeerOf(ui.Option("Build"))).Toggle(); // off again
+        Assert.Equal(new[] { "Unit tests" }, ui.Draft.Chosen(1));
+        Assert.False(ui.Option("Build").IsChecked);
+
+        Assert.IsAssignableFrom<IToggleProvider>(PeerOf(ui.Option("Other"))).Toggle(); // "Other" too, both ways
+        Assert.True(ui.Draft.OtherChosen(1));
+        Assert.IsAssignableFrom<IToggleProvider>(PeerOf(ui.Option("Other"))).Toggle();
+        Assert.False(ui.Draft.OtherChosen(1));
+        Assert.Equal(1, ui.Tab);
+        ui.Window.Close();
+    }
+
+    [AvaloniaFact]
+    public void A_click_on_an_option_still_chooses_once_and_moves_on_once()
+    {
+        const string threeSingle =
+            "{\"questions\":[" +
+            "{\"question\":\"Which database should the demo use?\",\"header\":\"Database\",\"options\":[{\"label\":\"PostgreSQL\"},{\"label\":\"SQLite\"}]," +
+            "\"multiSelect\":false}," +
+            "{\"question\":\"Which language should the docs use?\",\"header\":\"Language\",\"options\":[{\"label\":\"English\"},{\"label\":\"Portuguese\"}]," +
+            "\"multiSelect\":false}," +
+            "{\"question\":\"Which host should it run on?\",\"header\":\"Host\",\"options\":[{\"label\":\"Linux\"},{\"label\":\"Windows\"}]," +
+            "\"multiSelect\":false}]}";
+        var clock = new ManualClock();
+        var c = new ChatConversation();
+        var ui = Open(c, clock);
+        c.Apply(Asked("q1", threeSingle));
+        UiHelpers.Pump();
+        var changes = 0;
+        ui.Draft.Changed += () => changes++;
+
+        UiHelpers.Click(ui.Window, ui.Option("SQLite"));
+
+        Assert.Equal(1, changes);                                                      // chosen once
+        Assert.Equal(new[] { "SQLite" }, ui.Draft.Chosen(0));
+        clock.Advance(299);
+        ui.Prompt.Tick();
+        Assert.Equal(0, ui.Tab);
+        clock.Advance(1);
+        ui.Prompt.Tick();
+        UiHelpers.Pump();
+        Assert.Equal(1, ui.Tab);                                                       // on to the next...
+        clock.Advance(300);
+        ui.Prompt.Tick();
+        UiHelpers.Pump();
+        Assert.Equal(1, ui.Tab);                                                       // ...and only once
+        Assert.False(ui.Card.NeedsTicks);
+        Assert.Equal(2, changes);                                                      // the choice and the tab
+
+        // a check box clicked is checked once, not checked and unchecked
+        var m = new ChatConversation();
+        var multi = Open(m, clock);
+        m.Apply(Asked("m1"));
+        UiHelpers.Pump();
+        UiHelpers.Click(multi.Window, multi.TabOf("Checks"));
+        UiHelpers.Click(multi.Window, multi.Option("Lint"));
+        Assert.Equal(new[] { "Lint" }, multi.Draft.Chosen(1));
+        Assert.True(multi.Option("Lint").IsChecked);
+        UiHelpers.Click(multi.Window, multi.Option("Lint"));
+        Assert.Empty(multi.Draft.Chosen(1));
+        Assert.False(multi.Option("Lint").IsChecked);
+        multi.Window.Close();
+        ui.Window.Close();
+    }
+
+    [AvaloniaFact]
+    public void An_emoji_typed_in_other_reaches_the_line_to_the_claude_whole()
+    {
+        var clock = new ManualClock();
+        var c = new ChatConversation();
+        var ui = Open(c, clock);
+        c.Apply(Asked("q1", NoOptions));
+        UiHelpers.Pump();
+        Assert.IsAssignableFrom<ISelectionItemProvider>(PeerOf(ui.Option("Other"))).Select(); // through the screen reader
+        ui.Field!.Focus();
+        const string typed = "Smile \U0001F600 app";
+        UiHelpers.Type(ui.Window, typed);
+        Assert.Equal(typed, ui.Draft.Typed(0));
+
+        PastThePause(ui, clock);
+        UiHelpers.Click(ui.Window, ui.Submit);
+
+        var answer = Assert.Single(ui.Answers);
+        Assert.Equal(new[] { new QuestionAnswer(NameQuestion, typed) }, answer.Answers);
+        var line = ClaudeVisualChat.Protocol.StdinMessages.PermissionResponse(answer);
+        Assert.DoesNotContain('\n', line);                                             // one line...
+        Assert.All(line, ch => Assert.True(ch < 128, "not ASCII: " + ch));             // ...in ASCII, the emoji escaped...
+        Assert.Contains("\\uD83D\\uDE00", line, StringComparison.OrdinalIgnoreCase);
+        using var doc = JsonDocument.Parse(line);                                      // ...and read back as it was typed
+        var answers = doc.RootElement.GetProperty("response").GetProperty("response").GetProperty("updatedInput").GetProperty("answers");
+        Assert.Equal(typed, answers.GetProperty(NameQuestion).GetString());
         ui.Window.Close();
     }
 

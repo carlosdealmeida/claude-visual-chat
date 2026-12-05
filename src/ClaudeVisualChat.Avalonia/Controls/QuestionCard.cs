@@ -9,6 +9,7 @@ using Avalonia.Controls.Shapes;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Threading;
 using ClaudeCliProtocol;
 
 namespace ClaudeVisualChat.Controls;
@@ -97,6 +98,9 @@ internal sealed partial class QuestionCard : UserControl
     /// <summary>True while the card writes the draft's text into "Other"'s field (its change is no typing).</summary>
     private bool _writingField;
 
+    /// <summary>True while the card marks the rows as the draft has them (their change is no choice).</summary>
+    private bool _writingChoices;
+
     public QuestionCard()
     {
         // the bar: the tabs, then "+N waiting", the fold button and the ×, in the order Tab goes through them. In a narrow pane the
@@ -154,6 +158,7 @@ internal sealed partial class QuestionCard : UserControl
         _field.Classes.Add("ClaudeChatField");
         _field.Classes.Add("ClaudeChatQuestionField");
         _field.AcceptsReturn = true;
+        _field.NewLine = "\n"; // Shift+Enter breaks the line as a paste keeps it, on every platform: one answer, one kind of line end
         _field.TextWrapping = TextWrapping.Wrap;
         _field.MaxLength = QuestionDraft.MaxTyped;
         _field.IsVisible = false;
@@ -476,7 +481,11 @@ internal sealed partial class QuestionCard : UserControl
         row.Content = content;
         row.Classes.Add("ClaudeChatQuestionOption");
         AutomationProperties.SetName(row, text.Text);
-        row.Click += (_, _) => Choose(question, label);
+        row.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == ToggleButton.IsCheckedProperty) OnRowChecked(question, label, e.GetNewValue<bool?>() == true);
+        };
+        row.Click += (_, _) => Clicked(question, label);
         WatchHighlight(row);
         if (label == null)
         {
@@ -489,11 +498,10 @@ internal sealed partial class QuestionCard : UserControl
     }
 
     /// <summary>
-    /// A row clicked, before the pause too, or chosen with a key: the draft chooses it. A click on a single choice of a question that
-    /// is not the last moves on to the next tab <see cref="AdvanceTime"/> later (<paramref name="advance"/>; a key only chooses, and
-    /// Enter on the chosen option moves on); "Other" never does, and takes the keyboard to its field once chosen.
+    /// A row chosen with a key: the draft chooses it (a key never moves on by itself; Enter on the chosen option does). "Other" takes
+    /// the keyboard to its field once chosen.
     /// </summary>
-    private void Choose(int question, string? label, bool advance = true)
+    private void Choose(int question, string? label)
     {
         var draft = _draft;
         if (draft == null || question != _shown) return;
@@ -505,17 +513,75 @@ internal sealed partial class QuestionCard : UserControl
             return;
         }
         draft.Choose(question, label);
-        if (advance && !draft.Questions[question].MultiSelect && !draft.IsLast) StartAdvance(question);
     }
 
-    /// <summary>The rows as the draft has them, and "Other"'s field with its text while "Other" is chosen.</summary>
+    /// <summary>
+    /// A row checked or unchecked by anything but the card itself: the mouse's click, a tap, or a screen reader that selects or
+    /// toggles the row through its automation peer. The draft takes it, so what the row shows (and the reader says) is what is sent:
+    /// a row checked is chosen, and a check box unchecked is unchosen, in the order they are checked. A radio button unchecked only by
+    /// its group is left to the row checked, which comes with it; one unchecked alone gets its mark back from the draft, which keeps
+    /// a single choice until another is made. Nothing here moves on to the next tab: only a click does (<see cref="Clicked"/>).
+    /// </summary>
+    private void OnRowChecked(int question, string? label, bool isChecked)
+    {
+        if (_writingChoices || _draft is not { } draft || question != _shown) return;
+        var multiple = draft.Questions[question].MultiSelect;
+        var inDraft = label == null ? draft.OtherChosen(question) : draft.Chosen(question).Contains(label);
+        if (inDraft == isChecked) return;
+        if (!isChecked && !multiple)
+        {
+            Dispatcher.UIThread.Post(UpdateChoices); // after the row its group checked has had its say
+            return;
+        }
+        if (label == null)
+        {
+            CancelAdvance();
+            draft.ChooseOther(question);
+        }
+        else
+        {
+            draft.Choose(question, label);
+        }
+    }
+
+    /// <summary>
+    /// A row clicked, before the pause too: the row has already gone to the draft as it was checked (<see cref="OnRowChecked"/>), so
+    /// the click only does what a click adds. On a single choice of a question that is not the last it moves on to the next tab
+    /// <see cref="AdvanceTime"/> later, a click on the option already chosen too; "Other" never does, and takes the keyboard to its
+    /// field once chosen.
+    /// </summary>
+    private void Clicked(int question, string? label)
+    {
+        var draft = _draft;
+        if (draft == null || question != _shown) return;
+        if (label == null)
+        {
+            CancelAdvance();
+            if (draft.OtherChosen(question)) _field.Focus(NavigationMethod.Tab);
+            return;
+        }
+        if (!draft.Questions[question].MultiSelect && draft.Chosen(question).Contains(label) && !draft.IsLast) StartAdvance(question);
+    }
+
+    /// <summary>
+    /// The rows as the draft has them, and "Other"'s field with its text while "Other" is chosen. The card's own marks are not
+    /// choices (<see cref="OnRowChecked"/>).
+    /// </summary>
     private void UpdateChoices()
     {
         var draft = _draft;
         if (draft == null || _shown < 0) return;
         var chosen = draft.Chosen(_shown);
-        foreach (var (row, label) in _rows)
-            row.SetCurrentValue(ToggleButton.IsCheckedProperty, label == null ? draft.OtherChosen(_shown) : chosen.Contains(label));
+        _writingChoices = true;
+        try
+        {
+            foreach (var (row, label) in _rows)
+                row.SetCurrentValue(ToggleButton.IsCheckedProperty, label == null ? draft.OtherChosen(_shown) : chosen.Contains(label));
+        }
+        finally
+        {
+            _writingChoices = false;
+        }
         _field.IsVisible = draft.OtherChosen(_shown);
         WriteField(draft.Typed(_shown));
     }

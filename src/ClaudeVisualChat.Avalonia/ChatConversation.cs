@@ -1197,7 +1197,8 @@ public sealed class ChatConversation : ChatObservableObject
 
     /// <summary>
     /// A question the history left without a result never got its answer: the session ended first. Only a history can tell; live, the
-    /// conversation does not know the process ended. A result that comes after all takes the mark away (<see cref="OnToolResult"/>).
+    /// conversation does not know the process ended. A request for the call or its result, coming after all, takes the mark away
+    /// (<see cref="OnPermissionRequested"/>, <see cref="OnToolResult"/>).
     /// </summary>
     private void MarkQuestionsLeftOpen()
     {
@@ -3173,6 +3174,8 @@ public sealed class ChatConversation : ChatObservableObject
             McpServerSource = e.McpServerSource,
         };
         if (e.AgentId == null && AskingAgent(e.ToolUseId) is { } asking) _requestAgents[request] = asking;
+        // a question the history left open is asked again: the session went on, and the row runs while the card is open
+        if (e.ToolUseId != null && _tools.TryGetValue(e.ToolUseId, out var asked)) asked.SessionEnded = false;
         PendingPermissions.Add(request);
     }
 

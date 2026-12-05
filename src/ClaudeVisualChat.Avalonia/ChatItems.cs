@@ -499,7 +499,7 @@ public sealed class ToolCallItem : ChatItem
 
     /// <summary>
     /// For an <c>AskUserQuestion</c> call, the history ended with it still without a result (the session ended before an answer); a
-    /// result that comes after all clears it.
+    /// request for it or a result that comes after all clears it.
     /// </summary>
     internal bool SessionEnded
     {

@@ -157,7 +157,7 @@ internal sealed partial class QuestionCard
         if (row < 0 && !ReferenceEquals(source, _submit)) return;
         e.Handled = true; // the button's own Space would click it as it comes up
         if (!ReferenceEquals(on, source)) return; // it went down somewhere else
-        if (row >= 0) Choose(_shown, _rows[row].Label, advance: false);
+        if (row >= 0) Choose(_shown, _rows[row].Label);
         else KeyboardSubmit(); // a click of the keyboard, held for the typing as Enter is
     }
 
@@ -190,7 +190,7 @@ internal sealed partial class QuestionCard
             else StartAdvance(_shown);
             return;
         }
-        Choose(_shown, label, advance: false);
+        Choose(_shown, label);
     }
 
     /// <summary>↑/↓: the keyboard to the option before or after, going round past "Other" and the first; from the bar, to the first or to "Other".</summary>

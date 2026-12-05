@@ -588,6 +588,8 @@ answers with `AnswerQuestions`, which checks them first (every question answered
 asked) and throws before the request leaves the queue if they do not fit.
 
 ```csharp
+using System.Linq;
+
 conversation.PermissionAnswered += (_, e) => Send(StdinMessages.PermissionResponse(e));
 
 // in an app with its own card:
