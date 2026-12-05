@@ -194,6 +194,33 @@ public class ReadOnlyTests
     }
 
     [AvaloniaFact]
+    public void Leaving_read_only_with_a_layer_open_leaves_the_keyboard_in_the_layer()
+    {
+        var c = new ChatConversation();
+        var view = new ClaudeChatView { Conversation = c, IsReadOnly = true };
+        view.Prompt.Clock = new SlowClock();
+        var window = UiHelpers.Show(view);
+        var answers = 0;
+        c.PermissionAnswered += (_, _) => answers++;
+        ArriveBash(c);
+        view.ShowPreview(ChatImage.FromBytes(UiHelpers.Png(30, 20), "image.png"), "image.png"); // the preview is not the reply box's: it stays in a read-only view
+        UiHelpers.Pump();
+
+        view.IsReadOnly = false;
+        UiHelpers.Pump();
+
+        Assert.False(view.Prompt.IsKeyboardFocusWithin);                       // the layer has the keyboard, the card waits under it
+        UiHelpers.Press(window, Key.D1);
+        Assert.Equal(0, answers);
+        Assert.True(view.CloseTopLayer());                                     // closing it gives the request the keyboard
+        UiHelpers.Pump();
+        Assert.True(view.Prompt.IsKeyboardFocusWithin);
+        UiHelpers.Press(window, Key.D1);
+        Assert.Equal(1, answers);
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public void ReadOnly_keeps_items_and_scroll()
     {
         var c = WithRequest();
