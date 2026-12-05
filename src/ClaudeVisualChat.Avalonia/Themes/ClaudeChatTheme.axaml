@@ -2211,7 +2211,9 @@
        a bar of tabs, the question and its options, which scroll, "1 Submit answers" and "Esc to cancel" ===== -->
 
   <!-- the bar: 4 px over and under the tabs, 4 px into the frame's padding at the top, 12 px over the question (folded, the bar is
-       all that is left, and it takes 4 px of the padding under it too); 10 px between the tabs, and before the fold button and the × -->
+       all that is left, and it takes 4 px of the padding under it too); 10 px between the tabs, and before the fold button and the ×.
+       Between the tabs and the fold button, the requests queued behind the question, "+N waiting", as the permission card says it
+       (TextBlock.ClaudeChatPermissionMore) -->
   <Style Selector="Border.ClaudeChatQuestionBar">
     <Setter Property="Padding" Value="0,4" />
     <Setter Property="Margin" Value="0,-4,0,12" />

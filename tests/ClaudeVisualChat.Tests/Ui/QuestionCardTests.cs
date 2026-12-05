@@ -6,6 +6,7 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using ClaudeVisualChat.Controls;
@@ -33,6 +34,14 @@ public class QuestionCardTests
     private const string LongHeader =
         "{\"questions\":[{\"question\":\"Which one?\",\"header\":\"A header much too long for the tab of a question card\"," +
         "\"options\":[{\"label\":\"A\"},{\"label\":\"B\"}],\"multiSelect\":false}]}";
+
+    /// <summary>Four questions whose headers are all cut at 120 px: their tabs need some 530 px.</summary>
+    private const string FourLongHeaders =
+        "{\"questions\":[" +
+        "{\"question\":\"First?\",\"header\":\"The first of four long headers\",\"options\":[{\"label\":\"A\"},{\"label\":\"B\"}]}," +
+        "{\"question\":\"Second?\",\"header\":\"The second of four long headers\",\"options\":[{\"label\":\"A\"},{\"label\":\"B\"}]}," +
+        "{\"question\":\"Third?\",\"header\":\"The third of four long headers\",\"options\":[{\"label\":\"A\"},{\"label\":\"B\"}]}," +
+        "{\"question\":\"Fourth?\",\"header\":\"The fourth of four long headers\",\"options\":[{\"label\":\"A\"},{\"label\":\"B\"}]}]}";
 
     /// <summary>Readable questions, but an input that already has its answers: the claude would not take others.</summary>
     private const string WithAnswers =
@@ -66,13 +75,13 @@ public class QuestionCardTests
 
     private sealed class Opened
     {
-        public Opened(ChatConversation conversation, IPromptClock? clock, double height)
+        public Opened(ChatConversation conversation, IPromptClock? clock, double height, double width)
         {
             Conversation = conversation;
             conversation.PermissionAnswered += (_, e) => Answers.Add(e);
             View = new ClaudeChatView { Conversation = conversation };
             View.Prompt.Clock = clock ?? new SlowClock();
-            Window = UiHelpers.Show(View, UiHelpers.Width, height);
+            Window = UiHelpers.Show(View, width, height);
             Prompt = UiHelpers.Prompt(View);
         }
 
@@ -114,11 +123,24 @@ public class QuestionCardTests
         public ScrollViewer Area => Prompt.GetVisualDescendants().OfType<ScrollViewer>().Single(s => s.Classes.Contains("ClaudeChatQuestionArea"));
     }
 
-    private static Opened Open(ChatConversation conversation, IPromptClock? clock = null, double height = UiHelpers.Height) =>
-        new Opened(conversation, clock, height);
+    private static Opened Open(ChatConversation conversation, IPromptClock? clock = null, double height = UiHelpers.Height,
+        double width = UiHelpers.Width) =>
+        new Opened(conversation, clock, height, width);
 
     private static ISolidColorBrush Brush(Control view, string key) =>
         view.TryFindResource(key, out var value) && value is ISolidColorBrush brush ? brush : throw new System.InvalidOperationException(key);
+
+    /// <summary>A Bash request, to queue behind a question.</summary>
+    private static PermissionRequested Bash(string id, string command) =>
+        new PermissionRequested(id, "Bash", "Bash", null, "tool-" + id, J(JsonSerializer.Serialize(new { command })), null);
+
+    /// <summary>The button drawn over the middle of <paramref name="control"/>: the one a click there reaches.</summary>
+    private static Button? ButtonAt(Window window, Control control)
+    {
+        UiHelpers.DrawFrames(); // what is under a point is found in the last frame drawn
+        var middle = control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), window)!.Value;
+        return (window.InputHitTest(middle) as Visual)?.FindAncestorOfType<Button>(includeSelf: true);
+    }
 
     // ---- the card ----
 
@@ -427,6 +449,8 @@ public class QuestionCardTests
     [InlineData("{\"questions\":[]}")]                                                 // an empty list
     [InlineData("{\"questions\":[{\"header\":\"Pick\",\"options\":[{\"label\":\"A\"}]}]}")] // a question without its text
     [InlineData("{\"questions\":[{\"question\":\"Which one?\",\"options\":[]},{\"question\":\"Which one?\",\"options\":[]}]}")] // the same twice
+    [InlineData("{\"questions\":[{\"question\":\"Which one?\",\"options\":[{\"label\":\"A\"},{\"description\":\"No label\"}]}]}")] // an option without its label
+    [InlineData("{\"questions\":[{\"question\":\"Which one?\",\"options\":[{\"label\":\"A\"},{\"label\":\"  \"}]}]}")] // and one whose label is blank
     [InlineData(WithAnswers)]                                                         // readable, but answered already
     public void A_request_without_readable_questions_says_so_and_only_declines(string input)
     {
@@ -561,6 +585,87 @@ public class QuestionCardTests
         Assert.False(ui.Prompt.IsFolded);
         Assert.Equal(0, ui.Tab);
         Assert.Empty(ui.Answers);
+        ui.Window.Close();
+    }
+
+    // ---- the bar: the order of Tab, a narrow pane, the queue behind the question ----
+
+    [AvaloniaFact]
+    public void Tab_goes_through_the_tabs_then_the_fold_button_the_x_and_the_options()
+    {
+        var c = new ChatConversation();
+        var ui = Open(c);
+        c.Apply(Asked("q1"));
+        c.Apply(Bash("r2", "ls"));                                                      // "+1 waiting" in the bar, which is no stop
+        UiHelpers.Pump();
+        ui.TabOf("Database").Focus(NavigationMethod.Tab);
+
+        foreach (var (next, name) in new (Control, string)[]
+                 {
+                     (ui.TabOf("Checks"), "the second tab"), (ui.Fold, "the fold button"), (ui.Close, "the ×"),
+                     (ui.Option("PostgreSQL"), "the first option"),
+                 })
+        {
+            UiHelpers.Press(ui.Window, Key.Tab);
+            var focused = UiHelpers.Focused(ui.Window) as Control;
+            Assert.True(ReferenceEquals(next, focused),
+                "Tab should reach " + name + ", not " + focused?.GetType().Name + " " + string.Join("/", focused == null ? new List<string>() : UiHelpers.Texts(focused)));
+        }
+        Assert.Contains("+1 waiting", ui.Texts);
+        Assert.Empty(ui.Answers);
+        ui.Window.Close();
+    }
+
+    [AvaloniaFact]
+    public void In_a_narrow_pane_the_tabs_leave_the_fold_button_and_the_x_alone()
+    {
+        var c = new ChatConversation();
+        var ui = Open(c, width: 420);
+        c.Apply(Asked("q1", FourLongHeaders));
+        UiHelpers.Pump();
+        var fold = ui.Fold;
+        var close = ui.Close;
+        var last = ui.Tabs[^1];
+        var lastEnd = last.TranslatePoint(new Point(last.Bounds.Width, 0), ui.Window)!.Value.X;
+        var foldStart = fold.TranslatePoint(default, ui.Window)!.Value.X;
+        Assert.True(lastEnd > foldStart, "the tabs fit the bar: this is no narrow pane");  // they need more than the bar leaves them
+
+        Assert.Same(fold, ButtonAt(ui.Window, fold));                                  // drawn over by nothing
+        Assert.Same(close, ButtonAt(ui.Window, close));
+        UiHelpers.Click(ui.Window, close);                                             // after the pause (the slow clock): it declines
+        var answer = Assert.Single(ui.Answers);
+        Assert.Equal(PermissionDecision.Deny, answer.Decision);
+        Assert.Equal(AskUserQuestion.DeclineMessage, answer.Message);
+        ui.Window.Close();
+    }
+
+    [AvaloniaFact]
+    public void A_question_counts_the_requests_queued_behind_it()
+    {
+        var c = new ChatConversation();
+        var ui = Open(c);
+        c.Apply(Asked("q1"));
+        c.Apply(Bash("r2", "ls"));
+        c.Apply(Bash("r3", "pwd"));
+        UiHelpers.Pump();
+
+        Assert.True(ui.Prompt.ShowsQuestion);
+        Assert.Contains("+2 waiting", ui.Texts);                                       // as the permission card says it
+        var more = ui.Card.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Text == "+2 waiting");
+        Assert.True(more.IsEffectivelyVisible);
+        Assert.Contains("ClaudeChatPermissionMore", more.Classes);                      // in its muted look
+        Assert.False(more.Focusable);
+
+        c.AppendLine("{\"type\":\"control_cancel_request\",\"request_id\":\"r3\"}");      // one withdrawn
+        UiHelpers.Pump();
+        Assert.Contains("+1 waiting", ui.Texts);
+        Assert.DoesNotContain("+2 waiting", ui.Texts);
+
+        c.AnswerPermission(c.PendingPermissions.Single(p => p.RequestId == "r2"), PermissionDecision.Allow, null); // one answered
+        UiHelpers.Pump();
+        Assert.Equal("q1", c.CurrentPermission!.RequestId);
+        Assert.DoesNotContain(ui.Texts, t => t.EndsWith("waiting", System.StringComparison.Ordinal)); // none left behind it
+        Assert.DoesNotContain(ui.Answers, a => a.Request.RequestId == "q1");
         ui.Window.Close();
     }
 

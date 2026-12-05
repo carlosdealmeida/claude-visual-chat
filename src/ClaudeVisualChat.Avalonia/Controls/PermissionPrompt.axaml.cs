@@ -1372,8 +1372,10 @@ internal partial class PermissionPrompt : UserControl
     private void UpdateMorePending()
     {
         var waiting = _tracked == null || _request == null ? 0 : _tracked.PendingPermissions.Count - 1;
-        MoreText.Text = waiting > 0 ? Strings.FormatMorePending(waiting) : "";
+        var more = waiting > 0 ? Strings.FormatMorePending(waiting) : "";
+        MoreText.Text = more;
         MoreText.IsVisible = waiting > 0;
+        Questions.MorePending = more; // a question's card says it in its bar: this line hides with the parts
     }
 
     private void Answer(PermissionDecision decision, string? message = null)

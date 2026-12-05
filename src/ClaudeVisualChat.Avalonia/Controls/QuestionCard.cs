@@ -17,11 +17,11 @@ namespace ClaudeVisualChat.Controls;
 /// The card of a question (an <c>AskUserQuestion</c> request), in the permission card's frame (<see cref="PermissionPrompt"/>), as the
 /// extension draws it: a tab for each question (its header), the question on view with its options (a radio button each for a
 /// single choice, a check box each for a multiple one) and "Other" last, whose field takes an answer in the user's words; then
-/// "1 Submit answers" and "Esc to cancel". The fold button and a × that declines are in the bar of tabs. What the user chose lives
-/// in a <see cref="QuestionDraft"/>, one for each request: a request whose questions cannot be read, or that came with its answers,
-/// has none, says "No questions provided" and can only be declined. The frame keeps what it does for any request (the fold, the
-/// pause before an answer counts, the clock and its timer, the wait for the typing in the reply box) and sends the two answers the
-/// card raises.
+/// "1 Submit answers" and "Esc to cancel". The bar of tabs also has "+N waiting", the fold button and a × that declines. What the
+/// user chose lives in a <see cref="QuestionDraft"/>, one for each request: a request whose questions cannot be read, or that came
+/// with its answers, has none, says "No questions provided" and can only be declined. The frame keeps what it does for any request
+/// (the fold, the pause before an answer counts, the clock and its timer, the wait for the typing in the reply box, the count of the
+/// queue) and sends the two answers the card raises.
 /// </summary>
 internal sealed class QuestionCard : UserControl
 {
@@ -46,6 +46,7 @@ internal sealed class QuestionCard : UserControl
 
     private readonly Border _bar = new Border();
     private readonly StackPanel _tabs = new StackPanel { Orientation = Orientation.Horizontal };
+    private readonly TextBlock _more = new TextBlock();
     private readonly Button _fold = new Button();
     private readonly Button _close = new Button();
     private readonly DockPanel _body = new DockPanel();
@@ -92,7 +93,8 @@ internal sealed class QuestionCard : UserControl
 
     public QuestionCard()
     {
-        // the bar: the tabs, then the fold button and the ×, 10 px apart
+        // the bar: the tabs, then "+N waiting", the fold button and the ×, in the order Tab goes through them. In a narrow pane the
+        // tabs give way, cut at the edge of their column, and never cover the buttons nor take their clicks
         var foldIcon = new Path();
         foldIcon.Classes.Add("ClaudeChatPermissionFoldIcon");
         _fold.Content = foldIcon;
@@ -107,11 +109,15 @@ internal sealed class QuestionCard : UserControl
         _close.Classes.Add("ClaudeChatButton");
         _close.Classes.Add("ClaudeChatQuestionClose");
         _close.Click += (_, _) => Decline();
-        DockPanel.SetDock(_close, Dock.Right);
-        DockPanel.SetDock(_fold, Dock.Right);
         _tabs.Classes.Add("ClaudeChatQuestionTabs");
+        _tabs.ClipToBounds = true;
+        _more.Classes.Add("ClaudeChatPermissionMore"); // as the permission card's, and no stop for Tab
+        _more.IsVisible = false;
+        Grid.SetColumn(_more, 1);
+        Grid.SetColumn(_fold, 2);
+        Grid.SetColumn(_close, 3);
         _bar.Classes.Add("ClaudeChatQuestionBar");
-        _bar.Child = new DockPanel { Children = { _close, _fold, _tabs } };
+        _bar.Child = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto,Auto"), Children = { _tabs, _more, _fold, _close } };
 
         // the question and its options, which scroll between the two lines
         _question.Classes.Add("ClaudeChatQuestionText");
@@ -241,6 +247,20 @@ internal sealed class QuestionCard : UserControl
             if (value == _folded) return;
             _folded = value;
             UpdateFold();
+        }
+    }
+
+    /// <summary>
+    /// "+2 waiting", in the bar: the requests queued behind this one, as the frame counts and words them for any request (the
+    /// permission card's line hides with its parts); empty when none waits, and then nothing shows.
+    /// </summary>
+    internal string MorePending
+    {
+        get => _more.Text ?? "";
+        set
+        {
+            _more.Text = value;
+            _more.IsVisible = !string.IsNullOrEmpty(value);
         }
     }
 
