@@ -3,6 +3,37 @@
 All notable changes to this project are written here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.13.0] - Unreleased
+
+### Added
+
+- **The question card.** An `AskUserQuestion` request is no longer a plain yes or no: it has its own card, in the frame of
+  the permission card, on the desktop and in the touch layout. A tab for each question, its options as radio buttons (or
+  check boxes when more than one may be chosen), "Other" last with a field for the person's own words, and "Submit
+  answers" once every question has an answer. The keys: arrows, Space and Enter, "1" to send, Esc to decline. An option that
+  comes with a preview shows it beside the options (under them in a narrow view). The card keeps the pause before an
+  answer counts and the wait for the typing in the reply box, as the permission card does.
+- **The "Questions" row.** When the card is gone, the call is a row of the conversation with a line that says how it ended
+  ("Answered · 2 questions", "Declined", or that the session ended before an answer); it opens to the questions, with the
+  chosen options marked, "Other" with what was typed, and the raw result when it is not a standard text.
+- **`PendingPermission.Questions`**, the questions of an `AskUserQuestion` request, read once when it arrives.
+- **`PermissionAnsweredEventArgs.Answers`**, with a new constructor that takes them. `e.ToCommand()` and
+  `StdinMessages.PermissionResponse(e)` write them.
+- **`ChatConversation.AnswerQuestions`**, for an app that draws its own card. It checks the answers before the request
+  leaves the queue, and throws if they do not fit.
+- Three recordings, `question-answered`, `question-typed` and `question-declined`, which the sample plays.
+
+### Changed
+
+- **The dependency is [ClaudeCliProtocol](https://github.com/carlosdealmeida/claude-cli-protocol) 0.3.0**, which reads the
+  questions and writes the answers. A host that does not forward the answers keeps answering as it did: an app written
+  for 0.12.1 still builds and runs.
+
+### Fixed
+
+- **A read-only view no longer answers the hidden permission request from the keyboard**, not even after the pause. When
+  the view leaves read-only, the request takes the keyboard back by the same rule as when it arrives.
+
 ## [0.12.1] - 2026-11-29
 
 ### Fixed

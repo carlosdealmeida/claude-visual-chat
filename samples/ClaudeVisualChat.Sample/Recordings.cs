@@ -17,6 +17,7 @@ internal static class Recordings
     {
         "edit", "bash", "subagent", "error", "denied", "interrupted", "mode-and-model",
         "image", "commands", "effort", "plan", "plan-auto", "plan-feedback", "queued", "hook-blocked",
+        "question-answered", "question-typed", "question-declined",
         DemoSession.Scenario, TourSession.Tour, TourSession.AutoMode, LiveOutputSession.Scenario,
     };
 

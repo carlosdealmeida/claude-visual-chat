@@ -572,6 +572,44 @@ por vez; só um Esc com o cartão por cima é "Não". Selecione um trecho para c
 ("Continuar planejando") até a pessoa mandá-los como retorno. Enquanto a caixa de comentário tem um rascunho, nenhuma
 outra seleção toma a caixa: o trecho fica preso até o comentário ser enviado, cancelado ou fechado com Esc. A linha do plano na lista o abre de novo.
 
+### Uma pergunta
+
+Um pedido de `AskUserQuestion` não é um sim ou um não: o claude faz de uma a quatro perguntas, cada uma com algumas
+opções, e espera as respostas. O layout de desktop o desenha como um cartão próprio, na moldura do cartão de permissão (a
+mesma pausa antes de uma resposta valer, o mesmo botão de dobrar, a mesma espera enquanto a pessoa digita na caixa de
+mensagem). Há uma aba para cada pergunta, com o cabeçalho curto dela; a pergunta à vista tem um botão de opção para cada
+alternativa (uma caixa de seleção para cada, quando mais de uma pode ser escolhida) e "Outra" por último, cujo campo
+recebe uma resposta com as palavras da própria pessoa. Quando toda pergunta tem resposta, "Enviar respostas" as manda; o
+Esc e o x recusam. As teclas: ↑ e ↓ percorrem as opções e "Outra", ← e → trocam a pergunta, Espaço e Enter escolhem, o
+Enter na opção já escolhida de uma escolha única passa para a pergunta seguinte (e envia, na última), e o "1" envia. No
+campo de "Outra", o Enter passa adiante e o Shift+Enter quebra a linha. Um clique numa escolha única passa adiante sozinho
+um instante depois. Uma opção que vem com prévia a mostra ao lado das opções (embaixo delas numa view estreita) enquanto
+está realçada, na hora para o teclado e, para o mouse, depois que ele pousa na opção. O layout de toque tem o mesmo
+cartão, feito para o dedo: as abas rolam numa faixa, e só um toque decide para onde o teclado vai. Um pedido sem perguntas
+legíveis, ou cuja entrada já traz respostas, diz "Nenhuma pergunta recebida" e só pode ser recusado.
+
+`PendingPermission.Questions` traz as perguntas do pedido, lidas uma vez quando ele chega (null para qualquer outra
+ferramenta). Quando o cartão envia, `PermissionAnswered` leva as respostas em `PermissionAnsweredEventArgs.Answers`, na
+ordem das perguntas, e um app que repassa o que o evento traz não muda: `e.ToCommand()` e
+`StdinMessages.PermissionResponse(e)` já põem as respostas no que escrevem. Um app que desenha o próprio cartão entrega as
+respostas com `AnswerQuestions`, que as confere antes (cada pergunta respondida uma vez, nenhuma vazia, nenhuma que não foi
+feita) e lança uma exceção antes de o pedido sair da fila se elas não servirem.
+
+```csharp
+conversation.PermissionAnswered += (_, e) => Send(StdinMessages.PermissionResponse(e));
+
+// num app com o próprio cartão:
+if (conversation.CurrentPermission is { Questions: { } asked } request)
+{
+    var answers = asked.Select(q => new QuestionAnswer(q.Question, "Minha escolha")).ToList();
+    conversation.AnswerQuestions(request, answers);
+}
+```
+
+Quando o cartão se foi, a chamada é uma linha da conversa, "Pergunta" ou "Perguntas", com uma linha que diz como
+terminou ("Respondida · 2 perguntas", "Recusada", "A sessão terminou antes da resposta"). A linha abre nas perguntas, com
+as opções escolhidas marcadas e as outras esmaecidas, e "Outra" com o que foi digitado.
+
 ## Chamadas de ferramenta
 
 Cada chamada é uma linha da lista, desenhada como a extensão 2.1.310 a desenha: Bash e PowerShell com o comando numa
@@ -1038,14 +1076,18 @@ O exemplo toca uma gravação numa janela do tamanho de um celular:
   fica de fora em "Waiting".
 - Também fica de fora, como a extensão 2.1.330 os tem: o cartão das primeiras sessões e a tela inicial com sugestões
   de tarefa (o `claude` só os entrega à extensão); shells e monitors nas tarefas em segundo plano do mapa de agentes
-  (ele lista só os workflows); e o cartão de pergunta. O anel de foco de alto contraste do cartão de permissão e o Esc
+  (ele lista só os workflows). O anel de foco de alto contraste do cartão de permissão e o Esc
   fora da caixa de mensagem também não foram trazidos.
+- Também fica de fora do cartão de pergunta: o `interrupt` que a extensão manda com uma recusa; a volta do cartão ao
+  reabrir uma sessão (a linha dele diz que a sessão terminou antes da resposta); o modo estendido do CLI; notas e prévia
+  escolhida (`annotations`); a direção da direita para a esquerda; a animação da escolha; e esconder a caixa de mensagem
+  com um cartão aberto.
 
 ## App de exemplo
 
 O `samples/ClaudeVisualChat.Sample` toca as sessões gravadas de `tests/fixtures` (uma edição, comandos Bash, um
 subagente, um erro, um pedido negado, uma interrupção, trocas de modo e de modelo, uma imagem, comandos `/`, uma troca de
-effort, um plano aprovado, em modo automático e recusado com retorno, uma mensagem na fila e um hook que bloqueia) como
+effort, um plano aprovado, em modo automático e recusado com retorno, uma mensagem na fila, um hook que bloqueia, e uma pergunta respondida pelas opções, respondida com as palavras da pessoa e recusada) como
 stream ao vivo ou como sessão gravada, em inglês ou em português. O painel da direita mostra cada evento que a view devolve e a linha que o seu app
 escreveria no stdin por ele. Mais uma sessão, a `agents`, é inventada no próprio exemplo (`DemoSession.cs`), porque
 nenhuma gravação curta a tem: sete agentes (um chamado por outro, três ainda trabalhando), 71 % do contexto em uso e

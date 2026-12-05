@@ -564,6 +564,44 @@ layer at a time; only an Esc with the card on top is "No". Select a passage to c
 card ("Continue planning") until the person sends them as feedback. While the comment box holds a draft, no other
 selection takes the box: the passage is kept until the comment is sent, cancelled or escaped. The row of the plan in the list opens it again.
 
+### A question
+
+An `AskUserQuestion` request is not a yes or a no: the claude asks one to four questions, each with a few options, and
+waits for the answers. The desktop layout draws it as its own card, in the frame of the permission card (the same pause
+before an answer counts, the same fold button, the same wait while the person types in the reply box). There is a tab for
+each question, headed by the question's short header; the question on view has a radio button for each option (a check box
+for each when more than one may be chosen) and "Other" last, whose field takes an answer in the person's own words. Once
+every question has an answer, "Submit answers" sends them; Esc and the x decline instead. The keys: ↑ and ↓ go round the
+options and "Other", ← and → change the question, Space and Enter choose, Enter on the chosen option of a single choice
+moves on to the next question (and sends on the last), and "1" sends. In the field of "Other", Enter moves on and
+Shift+Enter breaks the line. A click on a single choice moves on by itself a moment later. An option that comes with a
+preview shows it beside the options (under them in a narrow view) while the option is highlighted, for the keyboard at
+once and for the mouse once it rests on the option. The touch layout has the same card, for the finger: the tabs scroll in
+a strip, and a tap decides where the keyboard goes. A question with no readable questions, or whose input already has
+answers, says "No questions provided" and can only be declined.
+
+`PendingPermission.Questions` has the questions of the request, read once when it arrives (null for any other tool). When
+the card sends, `PermissionAnswered` carries the answers in `PermissionAnsweredEventArgs.Answers`, in the order of the
+questions, and an app that forwards what the event carries needs no change: `e.ToCommand()` and
+`StdinMessages.PermissionResponse(e)` already put the answers in what they write. An app that draws its own card gives the
+answers with `AnswerQuestions`, which checks them first (every question answered once, none empty, none that was not
+asked) and throws before the request leaves the queue if they do not fit.
+
+```csharp
+conversation.PermissionAnswered += (_, e) => Send(StdinMessages.PermissionResponse(e));
+
+// in an app with its own card:
+if (conversation.CurrentPermission is { Questions: { } asked } request)
+{
+    var answers = asked.Select(q => new QuestionAnswer(q.Question, "My choice")).ToList();
+    conversation.AnswerQuestions(request, answers);
+}
+```
+
+When the card is gone, the call is a row of the conversation, "Question" or "Questions", with a line that says how it
+ended ("Answered · 2 questions", "Declined", "Session ended before an answer"). The row opens to the questions, with the
+chosen options marked and the others dimmed, and "Other" with what was typed.
+
 ## Tool calls
 
 Each call is a row in the list, drawn as the extension 2.1.310 draws it: Bash and PowerShell with their command in an IN
@@ -1023,14 +1061,17 @@ The sample plays a recording in a phone-sized window: `dotnet run --project samp
   lists these under "Waiting". The Agent map has no tail row for a live agent outside any fold: the map lists it.
 - Also left out, as the extension 2.1.330 has them: the card for the first sessions and the home screen with task
   suggestions (the claude hands them only to the extension); shells and monitors in the background tasks of the Agent
-  map (it lists the workflows only); and the question card. The high-contrast focus ring of the permission card and Esc
+  map (it lists the workflows only). The high-contrast focus ring of the permission card and Esc
   pressed outside the reply box are not carried over either.
+- Also left out of the question card: the `interrupt` the extension sends with a refusal; the card coming back when a
+  session is reopened (its row says the session ended before an answer); the CLI's extended mode; notes and a chosen
+  preview (`annotations`); right-to-left text; the animation of a choice; and hiding the reply box while a card is open.
 
 ## Sample app
 
 `samples/ClaudeVisualChat.Sample` plays the recorded sessions of `tests/fixtures` (an edit, Bash commands, a subagent,
 an error, a denied request, an interruption, mode and model changes, an image, slash commands, an effort change, a plan
-approved, in auto mode and refused with feedback, a queued message and a blocked hook) as a live stream or as a saved
+approved, in auto mode and refused with feedback, a queued message, a blocked hook, and a question answered from the options, answered in the person's own words and declined) as a live stream or as a saved
 session, in English or Portuguese. The panel on the right shows each event the view sends back and the stdin line your app would
 write for it. One more session, `agents`, is made up in the sample (`DemoSession.cs`), since no short recording has
 it: seven agents (one called by another, three still at work), 71 % of the context used, and a file left in the reply
