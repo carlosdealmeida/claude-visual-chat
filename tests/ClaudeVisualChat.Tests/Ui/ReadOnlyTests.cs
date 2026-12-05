@@ -146,6 +146,53 @@ public class ReadOnlyTests
         window.Close();
     }
 
+    private static void ArriveBash(ChatConversation c)
+    {
+        using var doc = JsonDocument.Parse("{\"command\":\"ls\"}");
+        c.Apply(new AssistantBlock("m1", null, new ToolUseBlock("t1", "Bash", doc.RootElement.Clone())));
+        c.Apply(new PermissionRequested("r1", "Bash", "Bash", null, "tool-r1", doc.RootElement.Clone(), null));
+    }
+
+    [AvaloniaFact]
+    public void A_request_that_arrives_while_read_only_answers_no_key()
+    {
+        var c = new ChatConversation();
+        var view = new ClaudeChatView { Conversation = c, IsReadOnly = true };
+        view.Prompt.Clock = new SlowClock();
+        var window = UiHelpers.Show(view);
+        var events = 0;
+        c.PermissionAnswered += (_, _) => events++;
+        c.PermissionModeRequested += (_, _) => events++;
+
+        ArriveBash(c);
+        UiHelpers.Pump();
+
+        foreach (var key in new[] { Key.Enter, Key.Space, Key.D1, Key.D2, Key.D3, Key.Escape }) UiHelpers.Press(window, key);
+        Assert.Equal(0, events);
+        Assert.Single(c.PendingPermissions);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void Leaving_read_only_gives_the_keyboard_to_a_request_that_arrived_meanwhile()
+    {
+        var c = new ChatConversation();
+        var view = new ClaudeChatView { Conversation = c, IsReadOnly = true };
+        view.Prompt.Clock = new SlowClock();
+        var window = UiHelpers.Show(view);
+        var answers = 0;
+        c.PermissionAnswered += (_, _) => answers++;
+        ArriveBash(c);
+        UiHelpers.Pump();
+
+        view.IsReadOnly = false;
+        UiHelpers.Pump();
+
+        UiHelpers.Press(window, Key.D1);
+        Assert.Equal(1, answers);
+        window.Close();
+    }
+
     [AvaloniaFact]
     public void ReadOnly_keeps_items_and_scroll()
     {

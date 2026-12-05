@@ -668,7 +668,8 @@ public partial class ClaudeChatView : UserControl
             PlanDocument.ViewIsReadOnly = false;
             Composer.ViewIsReadOnly = false;
             Prompt.RestartPause(); // a request that came back must not be answered by a stray key
-            if (_keyboardLeftTheRequest && Prompt.Request != null) Prompt.FocusFirstOption(); // and, once the pause is over, answered by the keys again
+            // and, once the pause is over, answered by the keys again: as when it arrives (a request that came while read-only has not had the keyboard)
+            if (Prompt.Request != null && (_keyboardLeftTheRequest || (Composer.HasNothingToSend && FocusIsHereOrNowhere()))) Prompt.FocusFirstOption();
             _keyboardLeftTheRequest = false;
         }
         else if (change.Property == FocusViewProperty)
@@ -1029,6 +1030,7 @@ public partial class ClaudeChatView : UserControl
             return;
         }
         if (Preview.IsVisible || AgentMap.IsVisible || ContextPanel.IsVisible || UsagePanel.IsVisible) return;
+        if (IsReadOnly) return; // the request is hidden: it takes no keyboard, and gets it when the view leaves read-only
         if (Prompt.Request != null)
         {
             if (hadFocus || (Composer.HasNothingToSend && FocusIsHereOrNowhere())) Prompt.FocusFirstOption();
