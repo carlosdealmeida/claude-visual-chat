@@ -2479,6 +2479,37 @@
     <Setter Property="FontSize" Value="{DynamicResource ClaudeChat.QuestionSmallFontSize}" />
     <Setter Property="FontStyle" Value="Italic" />
   </Style>
+
+  <!-- the row a question leaves in the conversation: under "Question", the state line ("Answered · 2 questions" and the arrow, turned
+       down while open), the secondary line as a flat toggle; open, the list, 8 px inside and 16 px between the questions (and the raw
+       text under them), each question over its options as the card has them, read-only (they take no pointer: no hover); beside a
+       chosen option the others are at 60 %. What was typed goes under "Other" in the label's size, its line breaks kept; the raw text
+       of a result is the description's -->
+  <Style Selector="ToggleButton.ClaudeChatQuestionState">
+    <Setter Property="HorizontalAlignment" Value="Left" />
+  </Style>
+  <Style Selector="Border.ClaudeChatQuestionReview">
+    <Setter Property="Padding" Value="8" />
+  </Style>
+  <Style Selector="StackPanel.ClaudeChatQuestionReviewList">
+    <Setter Property="Spacing" Value="16" />
+  </Style>
+  <Style Selector="StackPanel.ClaudeChatQuestionReviewBlock">
+    <Setter Property="Spacing" Value="8" />
+  </Style>
+  <Style Selector=":is(ToggleButton).ClaudeChatQuestionOption.faded">
+    <Setter Property="Opacity" Value="0.6" />
+  </Style>
+  <Style Selector="TextBlock.ClaudeChatQuestionTyped">
+    <Setter Property="Foreground" Value="{DynamicResource ClaudeChat.Foreground}" />
+    <Setter Property="FontSize" Value="{DynamicResource ClaudeChat.QuestionLabelFontSize}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+  <Style Selector="SelectableTextBlock.ClaudeChatQuestionRaw">
+    <Setter Property="Foreground" Value="{DynamicResource ClaudeChat.ForegroundMuted}" />
+    <Setter Property="FontSize" Value="{DynamicResource ClaudeChat.QuestionSmallFontSize}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
   <!-- "1 Submit answers": an option across the card, 8 px under the questions, in the accent and bold, as the extension draws the
        card's answer; at 50 % while it cannot send (an answer missing, or the half second after the card came) -->
   <Style Selector="controls|QuestionCard Button.ClaudeChatOption.primary">

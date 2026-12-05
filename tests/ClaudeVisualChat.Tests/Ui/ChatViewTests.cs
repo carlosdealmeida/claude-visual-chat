@@ -81,9 +81,29 @@ public class ChatViewTests
         var (view, window) = Open(conversation);
 
         // Recordings without a tool call (commands, effort) only have to open without logging errors.
-        // The question's row has no summary yet: its card and its row come with the question card tasks of this round.
-        var first = conversation.Items.OfType<ToolCallItem>().FirstOrDefault(t => t.Name != "AskUserQuestion");
-        if (first != null)
+        var first = conversation.Items.OfType<ToolCallItem>().FirstOrDefault();
+        if (first is { Name: AskUserQuestion.ToolName })
+        {
+            // a question's row has no summary: its title and its state line ("Answered · 2 questions") say what it was
+            UiHelpers.ItemList(view).ScrollIntoView(first);
+            UiHelpers.Pump();
+            var row = QuestionRow.Of(first);
+            var strings = ChatStrings.English;
+            var state = row.State switch
+            {
+                QuestionState.Answered => strings.QuestionAnswered,
+                QuestionState.Declined => strings.QuestionDeclined,
+                QuestionState.NoAnswer => strings.QuestionNoAnswer,
+                QuestionState.SessionEnded => strings.QuestionSessionEnded,
+                _ => null, // every recording ends with its question over
+            };
+            Assert.NotNull(state);
+            var count = Assert.IsAssignableFrom<IReadOnlyList<AskedQuestion>>(row.Questions).Count;
+            var texts = UiHelpers.Texts(view);
+            Assert.Contains(count == 1 ? strings.QuestionTitle : strings.QuestionsTitle, texts);
+            Assert.Contains(state + " · " + strings.FormatQuestionCount(count), texts);
+        }
+        else if (first != null)
         {
             Assert.NotEqual("", first.Summary);
             UiHelpers.ItemList(view).ScrollIntoView(first);

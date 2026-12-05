@@ -34,6 +34,9 @@ namespace ClaudeVisualChat.Controls;
 /// like the extension's; the touch layout keeps it.
 /// A plan (<c>ExitPlanMode</c>) reads "Claude’s Plan" and its file, then whether the user approved it, with no box; a click on
 /// its header opens the plan again in the document over the list.
+/// A question (<c>AskUserQuestion</c>) whose card is gone reads "Question" or "Questions", then a state line ("Answered · 2 questions")
+/// that opens and folds the list of its questions and answers (<see cref="QuestionReview"/>), open at first; while its card is open it is
+/// any running call's row.
 /// A subagent's call (Agent or Task) reads "Agent:" and its description, and its box holds only the prompt (IN), never an output;
 /// a background agent's row adds a line with a dot that tells what it is doing, that a request of its waits below, or how it
 /// ended, and its steps stay off the list (the map has them).
@@ -107,6 +110,9 @@ internal partial class ToolCallView : UserControl
     /// <summary>The Skill tool, whose row reads the skill's name in bold and this word after it, in the editor's font.</summary>
     private const string SkillTool = "Skill";
     private const string SkillWord = "skill";
+
+    /// <summary>The tool that asks the user questions: once its card is gone, its row is "Question" and the list of the answers.</summary>
+    private const string QuestionTool = ClaudeCliProtocol.AskUserQuestion.ToolName;
 
     private static readonly StyledProperty<ChatStrings> StringsProperty =
         ClaudeChatView.StringsProperty.AddOwner<ToolCallView>();
@@ -413,9 +419,18 @@ internal partial class ToolCallView : UserControl
                 break;
             case nameof(ToolCallItem.Status):
                 UpdateStatus();
+                if (_item?.Name == QuestionTool) UpdateHeader(); // the running call's name gives way to "Question"
                 UpdateBody();
                 UpdateAsking();
                 UpdateLiveOutput();
+                break;
+            case nameof(ToolCallItem.QuestionDeclined):
+            case nameof(ToolCallItem.SessionEnded):
+                UpdateHeader();
+                UpdateBody();
+                break;
+            case nameof(ToolCallItem.QuestionsFolded):
+                UpdateBody();
                 break;
             case nameof(ToolCallItem.LiveOutput):
             case nameof(ToolCallItem.LiveOutputBytes):
@@ -463,6 +478,12 @@ internal partial class ToolCallView : UserControl
             ToolName.Text = plan ? Strings.PlanTitle : Strings.PlanModeTool;
             detail = plan ? ToolPresentation.PlanFileName(item!.Input) ?? "" : "";
             kind = "file";
+        }
+        else if (QuestionOf(item) is { } question)
+        {
+            // "Question", or "Questions" for more than one; questions that cannot be read count as one
+            ToolName.Text = question.Questions is { Count: > 1 } ? Strings.QuestionsTitle : Strings.QuestionTitle;
+            detail = "";
         }
         else if (IsAgentTool(name))
         {
@@ -606,7 +627,11 @@ internal partial class ToolCallView : UserControl
         _copyButton = null;
         _copyIcon = null;
         var item = _item;
-        if (item != null)
+        if (QuestionOf(item) is { } question)
+        {
+            AddQuestionBody(item!, question);
+        }
+        else if (item != null)
         {
             var strings = Strings;
             var name = item.Name;
@@ -713,6 +738,51 @@ internal partial class ToolCallView : UserControl
         // a short text is a stop only once it is laid out: its first measure gives it the focus back if its row still cuts it
         if (focused != null && !Refocus(focused))
             _awaitingFocus = _shortCells.FirstOrDefault(cell => Equals(cell.Content.Tag, focused));
+    }
+
+    // ---- a question's row ----
+
+    private const string QuestionsKey = "questions";
+
+    /// <summary>
+    /// What the row of an <c>AskUserQuestion</c> call shows once its card is gone (answered, declined, without an answer, or a history that
+    /// ended with it open); null for any other call, and while the card is open, when the row is any running call's.
+    /// </summary>
+    private static QuestionRowView? QuestionOf(ToolCallItem? item) =>
+        item?.Name == QuestionTool && QuestionRow.Of(item) is { State: not QuestionState.Running } question ? question : null;
+
+    /// <summary>
+    /// The state line under "Question" ("Answered · 2 questions" and the arrow), the secondary line, which opens and folds the list
+    /// under it with a click, Enter or Space (the state is in the item, open at first); open, the <see cref="QuestionReview"/>.
+    /// Questions that cannot be read leave out the count.
+    /// </summary>
+    private void AddQuestionBody(ToolCallItem item, QuestionRowView question)
+    {
+        var strings = Strings;
+        var state = question.State switch
+        {
+            QuestionState.Answered => strings.QuestionAnswered,
+            QuestionState.Declined => strings.QuestionDeclined,
+            QuestionState.SessionEnded => strings.QuestionSessionEnded,
+            _ => strings.QuestionNoAnswer,
+        };
+        var text = question.Questions is { } asked ? state + " · " + strings.FormatQuestionCount(asked.Count) : state;
+        var arrow = new Path();
+        arrow.Classes.Add("ClaudeChatChevron");
+        var line = new StackPanel
+        {
+            Orientation = Avalonia.Layout.Orientation.Horizontal,
+            Children = { Line(text, "ClaudeChatSecondary"), arrow },
+        };
+        var open = !item.QuestionsFolded;
+        var toggle = new ToggleButton { Content = line, IsChecked = open, Tag = QuestionsKey };
+        toggle.Classes.Add("ClaudeChatDisclosure");
+        toggle.Classes.Add("ClaudeChatQuestionState");
+        AutomationProperties.SetName(toggle, text);
+        toggle.GotFocus += (_, e) => _focusMethod = e.NavigationMethod;
+        toggle.Click += (_, _) => item.QuestionsFolded = toggle.IsChecked != true;
+        Body.Children.Add(toggle);
+        if (open && QuestionReview.HasContent(question)) Body.Children.Add(new QuestionReview(question, strings));
     }
 
     // ---- Claude in Chrome ----

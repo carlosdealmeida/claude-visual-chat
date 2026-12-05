@@ -1190,8 +1190,21 @@ public sealed class ChatConversation : ChatObservableObject
         _interruptedThisTurn = false;
         IsBusy = false;
         SettleAgentsLeftRunning();
+        MarkQuestionsLeftOpen();
         UpdateStreaming();
         UpdateRunningAgents();
+    }
+
+    /// <summary>
+    /// A question the history left without a result never got its answer: the session ended first. Only a history can tell; live, the
+    /// conversation does not know the process ended. A result that comes after all takes the mark away (<see cref="OnToolResult"/>).
+    /// </summary>
+    private void MarkQuestionsLeftOpen()
+    {
+        foreach (var tool in _tools.Values)
+        {
+            if (tool.Name == AskUserQuestion.ToolName && tool.Status == ToolStatus.Running) tool.SessionEnded = true;
+        }
     }
 
     /// <summary>
@@ -1602,6 +1615,10 @@ public sealed class ChatConversation : ChatObservableObject
         // the plan knows how it ended before it stops being the current one
         if (_currentPlan != null && ReferenceEquals(_currentPlan.Request, queued))
             _currentPlan.Outcome = decision == PermissionDecision.Deny ? PlanOutcome.Rejected : PlanOutcome.Approved;
+        // a question declined on its card: marked now, its row says so whatever the result says
+        if (decision == PermissionDecision.Deny && queued.ToolName == AskUserQuestion.ToolName
+            && queued.ToolUseId != null && _tools.TryGetValue(queued.ToolUseId, out var asked))
+            asked.QuestionDeclined = true;
         PendingPermissions.RemoveAt(index);
         PermissionAnswered?.Invoke(this, new PermissionAnsweredEventArgs(queued, decision, message, answers));
     }
@@ -2209,6 +2226,7 @@ public sealed class ChatConversation : ChatObservableObject
         tool.LiveOutput = null; // the result shows what it printed
         tool.LiveOutputBytes = 0;
         tool.LiveOutputTruncated = false;
+        tool.SessionEnded = false; // the session went on: the result says how the question ended
         tool.Status = ResultStatus(e, result);
     }
 

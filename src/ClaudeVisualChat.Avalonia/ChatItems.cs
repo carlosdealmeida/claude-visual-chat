@@ -332,6 +332,9 @@ public sealed class ToolCallItem : ChatItem
     private string? _liveOutput;
     private long _liveOutputBytes;
     private bool _liveOutputTruncated;
+    private bool _questionDeclined;
+    private bool _sessionEnded;
+    private bool _questionsFolded;
 
     public string ToolUseId
     {
@@ -483,6 +486,36 @@ public sealed class ToolCallItem : ChatItem
 
     /// <summary>The <c>uuid</c> of the claude's line that brought it (what a later line names to replace it); null until that line comes.</summary>
     internal string? Uuid { get; set; }
+
+    /// <summary>
+    /// For an <c>AskUserQuestion</c> call, the user declined its card (<see cref="ChatConversation.AnswerPermission"/> with a deny), marked
+    /// before the result comes: the row says "Declined" whatever the result says (a deny with the host's own message, say).
+    /// </summary>
+    internal bool QuestionDeclined
+    {
+        get => _questionDeclined;
+        set => SetField(ref _questionDeclined, value);
+    }
+
+    /// <summary>
+    /// For an <c>AskUserQuestion</c> call, the history ended with it still without a result (the session ended before an answer); a
+    /// result that comes after all clears it.
+    /// </summary>
+    internal bool SessionEnded
+    {
+        get => _sessionEnded;
+        set => SetField(ref _sessionEnded, value);
+    }
+
+    /// <summary>
+    /// For an <c>AskUserQuestion</c> call, its state line is folded and the list of its questions hidden; it starts open. It lives here
+    /// because the list recycles its rows.
+    /// </summary>
+    internal bool QuestionsFolded
+    {
+        get => _questionsFolded;
+        set => SetField(ref _questionsFolded, value);
+    }
 }
 
 /// <summary>Duration, tokens and cost of a finished turn.</summary>
