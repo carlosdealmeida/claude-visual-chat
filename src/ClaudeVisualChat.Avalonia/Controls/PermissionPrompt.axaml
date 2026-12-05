@@ -146,6 +146,8 @@
             <TextBlock Name="HintText" Classes="ClaudeChatPermissionHint" IsVisible="False" />
           </StackPanel>
         </controls:ShrinkPanel>
+        <!-- a question (an AskUserQuestion request) has a card of its own in the parts' place, its fold button in its bar of tabs -->
+        <controls:QuestionCard Name="Questions" IsVisible="False" />
         <!-- fold / unfold: 20 px, at the card's top right (desktop only; the touch layout's request does not fold), on the card's own
              background, so that nothing scrolled under it shows through -->
         <Border Name="FoldBack" Classes="ClaudeChatPermissionFoldBack" HorizontalAlignment="Right" VerticalAlignment="Top">

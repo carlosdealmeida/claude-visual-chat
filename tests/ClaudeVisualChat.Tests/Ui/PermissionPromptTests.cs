@@ -50,24 +50,7 @@ public class PermissionPromptTests
     private static PermissionRequested Bash(string id, string command, string? suggestions = null) =>
         Request(id, "Bash", JsonSerializer.Serialize(new { command }), suggestions);
 
-    /// <summary>A clock that moves only when the test says.</summary>
-    private sealed class ManualClock : IPromptClock
-    {
-        public System.TimeSpan Now { get; private set; } = System.TimeSpan.FromHours(1);
-
-        public void Advance(int milliseconds) => Now += System.TimeSpan.FromMilliseconds(milliseconds);
-    }
-
-    /// <summary>
-    /// A clock where a second goes by between any two readings, so no answer ever comes too soon: for the tests that
-    /// are not about the pause after a new request.
-    /// </summary>
-    private sealed class SlowClock : IPromptClock
-    {
-        private System.TimeSpan _now = System.TimeSpan.FromHours(1);
-
-        public System.TimeSpan Now => _now += System.TimeSpan.FromSeconds(1);
-    }
+    // the clocks (ManualClock, SlowClock) are in PromptClocks.cs: the question card's tests use them too
 
     private sealed class Opened
     {

@@ -60,6 +60,12 @@ internal interface IPromptClock
 /// planning", which refuses with <see cref="PlanReview.Feedback"/> and clears them. The touch layout asks the same in its own flow.
 /// </para>
 /// <para>
+/// An <c>AskUserQuestion</c> request is the question card (<see cref="QuestionCard"/>), in the parts' place, with its fold button in
+/// its bar of tabs. The frame keeps what it does for any request (the fold, the pause, the clock and its timer, the wait for the
+/// typing, which says "Waiting for your answer…") and sends the answers the card raises; the permission card's keys and buttons,
+/// hidden, answer nothing then.
+/// </para>
+/// <para>
 /// In the touch layout (pseudo-class <c>:touch</c>) the request is the 0.5.0 one: the title is a short question ("Edit
 /// OrderService.cs?", "Run this command?", "Use Fetch?"), the command or the diff under it is as whole as ever, and the answers are
 /// not numbered and go across the block at 48 px, the first one always in the accent. Option 3 opens the field, which has a button
@@ -116,6 +122,7 @@ internal partial class PermissionPrompt : UserControl
     private ChatConversation? _conversation;
     private ChatConversation? _tracked;
     private PendingPermission? _request;
+    private IPromptClock _clock = StopwatchClock.Instance;
     private IReadOnlyList<string> _modes = Array.Empty<string>();
     private TimeSpan _shownAt;
     private TopLevel? _topLevel;
@@ -184,6 +191,12 @@ internal partial class PermissionPrompt : UserControl
             if (Settled) Refuse();
         };
         FoldButton.Click += (_, _) => SetFolded(!_folded);
+        // the question card's answers go through the frame, which knows the request on screen and its pause
+        Questions.Clock = _clock;
+        Questions.Submitted += OnQuestionsSubmitted;
+        Questions.Declined += OnQuestionsDeclined;
+        Questions.FoldClicked += () => SetFolded(!_folded);
+        Questions.TicksNeeded += UpdateTimer;
         DetailsButton.PropertyChanged += (_, e) =>
         {
             if (e.Property == ToggleButton.IsCheckedProperty) UpdateDetails();
@@ -282,7 +295,15 @@ internal partial class PermissionPrompt : UserControl
         }
     }
 
-    internal IPromptClock Clock { get; set; } = StopwatchClock.Instance;
+    internal IPromptClock Clock
+    {
+        get => _clock;
+        set
+        {
+            _clock = value;
+            Questions.Clock = value; // the question card's advance to the next tab keeps the same time as the pause
+        }
+    }
 
     /// <summary>
     /// When the user last edited the reply box, while it has text (the conversation's <see cref="ChatConversation.Clock"/>); null
@@ -296,19 +317,26 @@ internal partial class PermissionPrompt : UserControl
     /// </summary>
     internal bool IsFolded => _folded;
 
-    /// <summary>True while the timer runs: the desktop's card arming, or waiting for the typing to pause.</summary>
+    /// <summary>
+    /// True while the timer runs: the desktop's card arming, or waiting for the typing to pause; the question card arming, or
+    /// moving on to its next tab.
+    /// </summary>
     internal bool IsTicking => _timer.IsEnabled;
 
     /// <summary>
-    /// The timer's tick: the card that waited for the typing comes once it paused, and the options are drawn enabled once
-    /// armed; the timer stops when neither is left.
+    /// The timer's tick: the card that waited for the typing comes once it paused, the question card moves on to the tab it is
+    /// due to, and the options are drawn enabled once armed; the timer stops when none is left.
     /// </summary>
     internal void Tick()
     {
         if (_waiting && !TypedJustNow()) StopWaiting();
+        Questions.Tick();
         UpdateArming();
         UpdateTimer();
     }
+
+    /// <summary>The question card is on screen: the request is an <c>AskUserQuestion</c> and the card does not wait for the typing.</summary>
+    internal bool ShowsQuestion => IsQuestion && !_waiting;
 
     private ChatStrings Strings => GetValue(StringsProperty) ?? ChatStrings.English;
 
@@ -316,6 +344,9 @@ internal partial class PermissionPrompt : UserControl
 
     /// <summary>The request on screen is a plan to accept (<c>ExitPlanMode</c>).</summary>
     private bool IsPlan => _request?.ToolName == PlanTool;
+
+    /// <summary>The request on screen is a question (<c>AskUserQuestion</c>): the question card answers it, never the options.</summary>
+    private bool IsQuestion => _request?.ToolName == AskUserQuestion.ToolName;
 
     /// <summary>The mode the plan card's option 1 asks for: auto when the view offers it, acceptEdits otherwise.</summary>
     private string PlanFirstMode
@@ -469,8 +500,9 @@ internal partial class PermissionPrompt : UserControl
         base.OnKeyDown(e);
         if (ImeKeys.IsComposing(e)) return; // the input method's key answers nothing
         // only plain keys: Ctrl+1 and the like belong to the app, and what is typed in the field is text; a folded card has no
-        // answers, so the keys, Esc too, go on to the page
-        if (e.Handled || _request == null || e.KeyModifiers != KeyModifiers.None || InDenyField || _folded)
+        // answers, so the keys, Esc too, go on to the page. Nor does a question: the digits, Esc and the arrows of these options
+        // would answer the request with options it never showed
+        if (e.Handled || _request == null || e.KeyModifiers != KeyModifiers.None || InDenyField || _folded || IsQuestion)
             return;
         if (IsTouch) OnTouchKeyDown(e);
         else OnCardKeyDown(e);
@@ -570,16 +602,21 @@ internal partial class PermissionPrompt : UserControl
         else Refuse();
     }
 
-    /// <summary>Option 1: allows; for a plan, asks for <see cref="PlanFirstMode"/> and approves.</summary>
+    /// <summary>
+    /// Option 1: allows; for a plan, asks for <see cref="PlanFirstMode"/> and approves. Never a question's answer: Avalonia leaves the
+    /// keyboard on an option hidden when the question came, and its Enter would allow the question with no answers.
+    /// </summary>
     private void Yes()
     {
+        if (IsQuestion) return;
         if (IsPlan) ApprovePlan(PlanFirstMode);
         else Answer(PermissionDecision.Allow);
     }
 
-    /// <summary>Option 2: allows and remembers; for a plan, asks for the default mode and approves.</summary>
+    /// <summary>Option 2: allows and remembers; for a plan, asks for the default mode and approves. Never a question's answer either.</summary>
     private void Always()
     {
+        if (IsQuestion) return;
         if (IsPlan) ApprovePlan("default");
         else Answer(PermissionDecision.AllowAlways);
     }
@@ -699,6 +736,7 @@ internal partial class PermissionPrompt : UserControl
             DetailsButton.IsChecked = false;
             WatchComments();
             Fill();
+            UpdateQuestion();
             UpdateFold();
             DetailScroller.SetCurrentValue(ScrollViewer.OffsetProperty, default(Vector)); // a new request starts at its top
         }
@@ -723,12 +761,28 @@ internal partial class PermissionPrompt : UserControl
         if (_attached && _request != null) RequestChanged?.Invoke(hadFocus);
     }
 
-    /// <summary>The prompt shows while there is a request; the card, or "Waiting for permission…" in its place.</summary>
+    /// <summary>
+    /// The prompt shows while there is a request; the card, or "Waiting for permission…" ("Waiting for your answer…" for a
+    /// question) in its place.
+    /// </summary>
     private void UpdateShown()
     {
         IsVisible = _request != null;
         Frame.IsVisible = !_waiting;
         WaitingText.IsVisible = _waiting;
+    }
+
+    /// <summary>
+    /// A question has the question card in the parts' place, handed the request (a new one starts a new draft; none keeps the last
+    /// one's, see <see cref="QuestionCard.Request"/>); and the wait for the typing names the answer it waits for.
+    /// </summary>
+    private void UpdateQuestion()
+    {
+        var question = IsQuestion;
+        Questions.Request = question ? _request : null;
+        Questions.IsVisible = question;
+        Parts.IsVisible = !question;
+        WaitingText.Text = question ? Strings.WaitingForAnswer : Strings.WaitingForPermission;
     }
 
     /// <summary>
@@ -740,13 +794,14 @@ internal partial class PermissionPrompt : UserControl
         if (IsTouch || _request == null || folded == _folded) return;
         _folded = folded;
         UpdateFold();
-        if (!FoldButton.IsFocused) FoldButton.Focus(NavigationMethod.Tab);
+        // a question's button is in its bar, hidden here: the keyboard stays where it is, on that button or on the tab that opened it
+        if (!IsQuestion && !FoldButton.IsFocused) FoldButton.Focus(NavigationMethod.Tab);
         if (!folded) RestartPause();
     }
 
     /// <summary>
     /// The card as the fold leaves it: folded, only the title shows, on one line; the button names the other state, and the
-    /// touch layout has none.
+    /// touch layout has none. A question folds to its bar of tabs, which has the button.
     /// </summary>
     private void UpdateFold()
     {
@@ -755,7 +810,8 @@ internal partial class PermissionPrompt : UserControl
         Frame.Classes.Set("folded", _folded);
         FoldButton.Classes.Set("folded", _folded);
         FoldBack.Classes.Set("folded", _folded);
-        FoldBack.IsVisible = !IsTouch;
+        FoldBack.IsVisible = !IsTouch && !IsQuestion;
+        Questions.IsFolded = _folded;
         Header.Classes.Set("foldable", !IsTouch);
         AutomationProperties.SetName(FoldButton, name);
         ToolTip.SetTip(FoldButton, name);
@@ -794,6 +850,7 @@ internal partial class PermissionPrompt : UserControl
         {
             if (value == _viewHeight) return;
             _viewHeight = value;
+            Questions.ViewHeight = value; // the question area has its own cap in the view
             UpdateCardHeight();
             UpdateDetailHeight();
         }
@@ -894,12 +951,21 @@ internal partial class PermissionPrompt : UserControl
         else scroller.ClearValue(AutomationProperties.NameProperty);
     }
 
-    /// <summary>The desktop card's options are drawn disabled until it is armed.</summary>
-    private void UpdateArming() => Options.Classes.Set("arming", !IsTouch && _request != null && !_waiting && !Settled);
+    /// <summary>
+    /// The desktop card's options are drawn disabled until it is armed; the question card's "Submit answers" and × count from
+    /// then on, in either layout, and never while the card waits for the typing (hidden, it may still have the keyboard).
+    /// </summary>
+    private void UpdateArming()
+    {
+        Options.Classes.Set("arming", !IsTouch && _request != null && !_waiting && !Settled);
+        Questions.IsArmed = _request != null && !_waiting && Settled;
+    }
 
     private void UpdateTimer()
     {
-        var needed = _attached && _request != null && (_waiting || Options.Classes.Contains("arming"));
+        // the question card arms in the touch layout too, which draws no arming; and moves on to its next tab on a tick
+        var question = ShowsQuestion && (!Questions.IsArmed || Questions.NeedsTicks);
+        var needed = _attached && _request != null && (_waiting || Options.Classes.Contains("arming") || question);
         if (needed && !_timer.IsEnabled) _timer.Start();
         else if (!needed) _timer.Stop();
     }
@@ -910,7 +976,7 @@ internal partial class PermissionPrompt : UserControl
         DenyBox.Watermark = strings.DenyPlaceholder;
         DenySendText.Text = strings.Send;
         HintText.Text = strings.PermissionEscToCancel;
-        WaitingText.Text = strings.WaitingForPermission;
+        UpdateQuestion(); // and "Waiting for…" in the new language
         DetailsText.Text = strings.PermissionDetails;
         HookReasonLabel.Text = strings.PermissionHookSays;
         AutomationProperties.SetName(AskReasonPanel, strings.PermissionWhyAsks);
@@ -1318,6 +1384,23 @@ internal partial class PermissionPrompt : UserControl
         conversation.AnswerPermission(request, decision, message);
     }
 
+    /// <summary>The question card on screen, after the pause, for the request it shows: its answers and its × count only then.</summary>
+    private bool QuestionMayAnswer => _request != null && ShowsQuestion && Settled && ReferenceEquals(Questions.Request, _request);
+
+    /// <summary>"Submit answers": the question is allowed with the answers, in the order of its questions.</summary>
+    private void OnQuestionsSubmitted(IReadOnlyList<QuestionAnswer> answers)
+    {
+        var conversation = _tracked;
+        if (conversation == null || !QuestionMayAnswer) return;
+        conversation.AnswerQuestions(_request!, answers);
+    }
+
+    /// <summary>The question card's ×: the question is refused with the extension's sentence.</summary>
+    private void OnQuestionsDeclined()
+    {
+        if (QuestionMayAnswer) Answer(PermissionDecision.Deny, AskUserQuestion.DeclineMessage);
+    }
+
     private void OpenDenyField()
     {
         if (_request == null) return;
@@ -1411,10 +1494,12 @@ internal partial class PermissionPrompt : UserControl
     /// <summary>
     /// Answers no with what is written in the field ("No" or Esc on the desktop, Enter in the field, the touch layout's button):
     /// nothing written is a plain no, and the host sends the claude its default text (for a plan, <see cref="StayInPlanMode"/>);
-    /// what is written goes trimmed, and cut to <see cref="MaxDenyLength"/> characters.
+    /// what is written goes trimmed, and cut to <see cref="MaxDenyLength"/> characters. A question is declined by its own card
+    /// (<see cref="OnQuestionsDeclined"/>), never from this field, hidden with it on screen but maybe still with the keyboard.
     /// </summary>
     private void Refuse()
     {
+        if (IsQuestion) return;
         var text = DenyBox.Text;
         if (PlanOnScreen is { Comments.Count: > 0 } plan)
         {
@@ -1474,8 +1559,8 @@ internal partial class PermissionPrompt : UserControl
         return list;
     }
 
-    /// <summary>Real time, from a stopwatch.</summary>
-    private sealed class StopwatchClock : IPromptClock
+    /// <summary>Real time, from a stopwatch; the question card's too, until the frame hands it its own.</summary>
+    internal sealed class StopwatchClock : IPromptClock
     {
         public static readonly StopwatchClock Instance = new StopwatchClock();
 

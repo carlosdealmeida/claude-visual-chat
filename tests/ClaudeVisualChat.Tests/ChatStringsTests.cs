@@ -95,6 +95,51 @@ public class ChatStringsTests
     }
 
     [Fact]
+    public void The_question_card_texts_in_both_languages()
+    {
+        Assert.Equal("Submit answers", En.QuestionSubmit);
+        Assert.Equal("Enviar respostas", Pt.QuestionSubmit);
+        Assert.Equal("Other", En.QuestionOther);
+        Assert.Equal("Outra", Pt.QuestionOther);
+        Assert.Equal("Type your answer…", En.QuestionTypeYourAnswer);
+        Assert.Equal("Digite a sua resposta…", Pt.QuestionTypeYourAnswer);
+        Assert.Equal("No preview for this option", En.QuestionNoPreview);
+        Assert.Equal("Sem prévia para esta opção", Pt.QuestionNoPreview);
+        Assert.Equal("Pause typing, then answer", En.QuestionPauseTyping);
+        Assert.Equal("Pare de digitar e depois responda", Pt.QuestionPauseTyping);
+        Assert.Equal("Close", En.QuestionClose);
+        Assert.Equal("Fechar", Pt.QuestionClose);
+        Assert.Equal("No questions provided", En.QuestionNoQuestions);
+        Assert.Equal("Nenhuma pergunta recebida", Pt.QuestionNoQuestions);
+        Assert.Equal("Answer needed before you continue", En.QuestionAnswerNeeded);
+        Assert.Equal("Responda antes de continuar", Pt.QuestionAnswerNeeded);
+        Assert.Equal("Preview: {0}", En.QuestionPreview);
+        Assert.Equal("Prévia: {0}", Pt.QuestionPreview);
+        Assert.Equal("Preview: PostgreSQL", En.FormatQuestionPreview("PostgreSQL"));
+        Assert.Equal("Prévia: PostgreSQL", Pt.FormatQuestionPreview("PostgreSQL"));
+        Assert.Equal("Waiting for your answer…", En.WaitingForAnswer);
+        Assert.Equal("Aguardando a sua resposta…", Pt.WaitingForAnswer);
+        Assert.Equal("Question", En.QuestionTitle);
+        Assert.Equal("Pergunta", Pt.QuestionTitle);
+        Assert.Equal("Questions", En.QuestionsTitle);
+        Assert.Equal("Perguntas", Pt.QuestionsTitle);
+        Assert.Equal("Answered", En.QuestionAnswered);
+        Assert.Equal("Respondida", Pt.QuestionAnswered);
+        Assert.Equal("Declined", En.QuestionDeclined);
+        Assert.Equal("Recusada", Pt.QuestionDeclined);
+        Assert.Equal("No answer", En.QuestionNoAnswer);
+        Assert.Equal("Sem resposta", Pt.QuestionNoAnswer);
+        Assert.Equal("Session ended before an answer", En.QuestionSessionEnded);
+        Assert.Equal("A sessão terminou antes da resposta", Pt.QuestionSessionEnded);
+        Assert.Equal("{0} question", En.QuestionCountOne);
+        Assert.Equal("{0} questions", En.QuestionCountMany);
+        Assert.Equal("1 question", En.FormatQuestionCount(1));
+        Assert.Equal("2 questions", En.FormatQuestionCount(2));
+        Assert.Equal("1 pergunta", Pt.FormatQuestionCount(1));
+        Assert.Equal("2 perguntas", Pt.FormatQuestionCount(2));
+    }
+
+    [Fact]
     public void The_queue_texts()
     {
         Assert.Equal("You, queued", En.YouQueued);

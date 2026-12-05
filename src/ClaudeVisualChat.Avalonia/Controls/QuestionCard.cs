@@ -1,0 +1,545 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Controls.Shapes;
+using Avalonia.Input;
+using Avalonia.Layout;
+using Avalonia.Media;
+using ClaudeCliProtocol;
+
+namespace ClaudeVisualChat.Controls;
+
+/// <summary>
+/// The card of a question (an <c>AskUserQuestion</c> request), in the permission card's frame (<see cref="PermissionPrompt"/>), as the
+/// extension draws it: a tab for each question (its header), the question on view with its options (a radio button each for a
+/// single choice, a check box each for a multiple one) and "Other" last, whose field takes an answer in the user's words; then
+/// "1 Submit answers" and "Esc to cancel". The fold button and a × that declines are in the bar of tabs. What the user chose lives
+/// in a <see cref="QuestionDraft"/>, one for each request: a request whose questions cannot be read, or that came with its answers,
+/// has none, says "No questions provided" and can only be declined. The frame keeps what it does for any request (the fold, the
+/// pause before an answer counts, the clock and its timer, the wait for the typing in the reply box) and sends the two answers the
+/// card raises.
+/// </summary>
+internal sealed class QuestionCard : UserControl
+{
+    /// <summary>How long after a single choice on a question that is not the last the card moves on to the next tab.</summary>
+    internal static readonly TimeSpan AdvanceTime = TimeSpan.FromMilliseconds(300);
+
+    /// <summary>The question area is at least this many of the card's font high (4em)...</summary>
+    private const double AreaMinEm = 4;
+
+    /// <summary>...and at most this share of the view less 8.5 of the font (70vh - 8.5em)...</summary>
+    private const double AreaViewShare = 0.7, AreaLessEm = 8.5;
+
+    /// <summary>...and never more than this share of it (40vh): the extension's clamp(4em, 70vh - 8.5em, 40vh).</summary>
+    private const double AreaMaxShare = 0.4;
+
+    private static readonly StyledProperty<ChatStrings> StringsProperty =
+        ClaudeChatView.StringsProperty.AddOwner<QuestionCard>();
+
+    /// <summary>The card's font, the em of the area's height: the theme's <c>ClaudeChat.PromptFontSize</c>, followed as it changes.</summary>
+    private static readonly StyledProperty<double> EmProperty =
+        AvaloniaProperty.Register<QuestionCard, double>("Em", 14.3);
+
+    private readonly Border _bar = new Border();
+    private readonly StackPanel _tabs = new StackPanel { Orientation = Orientation.Horizontal };
+    private readonly Button _fold = new Button();
+    private readonly Button _close = new Button();
+    private readonly DockPanel _body = new DockPanel();
+    private readonly Border _topLine = new Border();
+    private readonly Border _bottomLine = new Border();
+    private readonly ScrollViewer _area = new ScrollViewer();
+    private readonly TextBlock _question = new TextBlock();
+    private readonly TextBlock _empty = new TextBlock();
+    private readonly StackPanel _options = new StackPanel();
+    private readonly TextBox _field = new TextBox();
+    private readonly Button _submit = new Button();
+    private readonly TextBlock _submitText = new TextBlock();
+    private readonly TextBlock _hint = new TextBlock();
+
+    /// <summary>The tabs of the draft's questions, in order.</summary>
+    private readonly List<Button> _tabButtons = new List<Button>();
+
+    /// <summary>The rows of the question on screen and the label each chooses; null for "Other", the last.</summary>
+    private readonly List<(ToggleButton Row, string? Label)> _rows = new List<(ToggleButton, string?)>();
+
+    private PendingPermission? _request;
+
+    /// <summary>The request the draft is for: it outlives <see cref="Request"/> going null, and only a different request replaces it.</summary>
+    private PendingPermission? _draftRequest;
+
+    private QuestionDraft? _draft;
+
+    /// <summary>The question whose options are on screen; -1 for none.</summary>
+    private int _shown = -1;
+
+    private ToggleButton? _otherRow;
+    private TextBlock? _otherText;
+
+    /// <summary>When the card moves on from <see cref="_advanceFrom"/> to the next tab; null when no single choice asked for it.</summary>
+    private TimeSpan? _advanceAt;
+
+    private int _advanceFrom;
+    private bool _armed;
+    private bool _folded;
+    private double _viewHeight;
+
+    /// <summary>True while the card writes the draft's text into "Other"'s field (its change is no typing).</summary>
+    private bool _writingField;
+
+    public QuestionCard()
+    {
+        // the bar: the tabs, then the fold button and the ×, 10 px apart
+        var foldIcon = new Path();
+        foldIcon.Classes.Add("ClaudeChatPermissionFoldIcon");
+        _fold.Content = foldIcon;
+        _fold.Classes.Add("ClaudeChatButton");
+        _fold.Classes.Add("ClaudeChatPermissionFold");
+        _fold.Click += (_, _) => FoldClicked?.Invoke();
+        var closeIcon = new Path();
+        closeIcon.Classes.Add("ClaudeChatQuestionCloseIcon");
+        var closeBox = new Viewbox { Child = closeIcon };
+        closeBox.Classes.Add("ClaudeChatQuestionCloseIcon");
+        _close.Content = closeBox;
+        _close.Classes.Add("ClaudeChatButton");
+        _close.Classes.Add("ClaudeChatQuestionClose");
+        _close.Click += (_, _) => Decline();
+        DockPanel.SetDock(_close, Dock.Right);
+        DockPanel.SetDock(_fold, Dock.Right);
+        _tabs.Classes.Add("ClaudeChatQuestionTabs");
+        _bar.Classes.Add("ClaudeChatQuestionBar");
+        _bar.Child = new DockPanel { Children = { _close, _fold, _tabs } };
+
+        // the question and its options, which scroll between the two lines
+        _question.Classes.Add("ClaudeChatQuestionText");
+        _empty.Classes.Add("ClaudeChatQuestionEmpty");
+        _options.Classes.Add("ClaudeChatQuestionOptions");
+        var block = new StackPanel { Children = { _empty, _question, _options } };
+        block.Classes.Add("ClaudeChatQuestionBlock");
+        _area.Content = block;
+        _area.Classes.Add("ClaudeChatQuestionArea");
+        _area.HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled;
+        _area.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
+        _area.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == ScrollViewer.ExtentProperty || e.Property == ScrollViewer.ViewportProperty
+                || e.Property == ScrollViewer.OffsetProperty)
+                UpdateEdges();
+        };
+        _topLine.Classes.Add("ClaudeChatPermissionReasonLine");
+        _bottomLine.Classes.Add("ClaudeChatPermissionReasonLine");
+        DockPanel.SetDock(_topLine, Dock.Top);
+        DockPanel.SetDock(_bottomLine, Dock.Bottom);
+        _body.Classes.Add("ClaudeChatQuestionBody");
+        _body.Children.Add(_topLine);
+        _body.Children.Add(_bottomLine);
+        _body.Children.Add(_area);
+
+        // "Other"'s field: under the "Other" row once chosen, moved along as the questions change
+        _field.Classes.Add("ClaudeChatField");
+        _field.Classes.Add("ClaudeChatQuestionField");
+        _field.AcceptsReturn = true;
+        _field.TextWrapping = TextWrapping.Wrap;
+        _field.MaxLength = QuestionDraft.MaxTyped;
+        _field.IsVisible = false;
+        WholeTextInputClient.Attach(_field); // it wraps: see there
+        _field.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == TextBox.TextProperty) OnFieldChanged();
+        };
+
+        // "1 Submit answers" and the hint under it
+        var number = new TextBlock { Text = "1" };
+        number.Classes.Add("ClaudeChatOptionNumber");
+        _submitText.Classes.Add("ClaudeChatOptionText");
+        Grid.SetColumn(_submitText, 1);
+        _submit.Content = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), Children = { number, _submitText } };
+        _submit.Classes.Add("ClaudeChatButton");
+        _submit.Classes.Add("ClaudeChatOption");
+        _submit.Classes.Add("primary");
+        _submit.Click += (_, _) => Submit();
+        _hint.Classes.Add("ClaudeChatPermissionHint");
+
+        // the area takes what the bar, the button and the hint leave, when the frame's 70 % of the view binds
+        var root = new Grid { RowDefinitions = new RowDefinitions("Auto,*,Auto,Auto") };
+        Grid.SetRow(_body, 1);
+        Grid.SetRow(_submit, 2);
+        Grid.SetRow(_hint, 3);
+        root.Children.Add(_bar);
+        root.Children.Add(_body);
+        root.Children.Add(_submit);
+        root.Children.Add(_hint);
+        Content = root;
+
+        Bind(EmProperty, this.GetResourceObservable("ClaudeChat.PromptFontSize"));
+        Label();
+        ShowQuestion();
+        UpdateSubmit();
+    }
+
+    /// <summary>Raised with the answers, in the order of the questions, when "Submit answers" can send them (<see cref="CanSubmit"/>).</summary>
+    internal event Action<IReadOnlyList<QuestionAnswer>>? Submitted;
+
+    /// <summary>Raised when the × declines to answer, after the frame's pause.</summary>
+    internal event Action? Declined;
+
+    /// <summary>Raised by the fold button, and by a tab clicked while the card is folded (it opens the card on its question).</summary>
+    internal event Action? FoldClicked;
+
+    /// <summary>Raised when the card starts to need the frame's ticks (<see cref="NeedsTicks"/>).</summary>
+    internal event Action? TicksNeeded;
+
+    /// <summary>
+    /// The question on screen. A new request gets a new draft, on its first tab; the card keeps the draft of the last one while this
+    /// is null (the view left the window, or went read-only), and replaces it only for a different request. Any change drops an
+    /// advance on its way: it was the last request's.
+    /// </summary>
+    internal PendingPermission? Request
+    {
+        get => _request;
+        set
+        {
+            if (ReferenceEquals(value, _request)) return;
+            _request = value;
+            CancelAdvance();
+            if (value != null && !ReferenceEquals(value, _draftRequest))
+            {
+                _draftRequest = value;
+                SetDraft(value.Questions is { } questions && !value.InputHasAnswers ? new QuestionDraft(questions) : null);
+            }
+            UpdateSubmit();
+        }
+    }
+
+    /// <summary>What the user chose so far; null with no request yet, or with no questions to answer.</summary>
+    internal QuestionDraft? Draft => _draft;
+
+    /// <summary>The frame's clock, which times the advance to the next tab as it times the pause.</summary>
+    internal IPromptClock Clock { get; set; } = PermissionPrompt.StopwatchClock.Instance;
+
+    /// <summary>The frame's pause after the card came is over: "Submit answers" and the × count from then on (a click on an option always does).</summary>
+    internal bool IsArmed
+    {
+        get => _armed;
+        set
+        {
+            if (value == _armed) return;
+            _armed = value;
+            UpdateSubmit();
+        }
+    }
+
+    /// <summary>The frame folded the card: only the bar of tabs is left.</summary>
+    internal bool IsFolded
+    {
+        get => _folded;
+        set
+        {
+            if (value == _folded) return;
+            _folded = value;
+            UpdateFold();
+        }
+    }
+
+    /// <summary>The height of the view the card is in, which caps the question area (<see cref="UpdateAreaHeight"/>); 0 while unknown.</summary>
+    internal double ViewHeight
+    {
+        get => _viewHeight;
+        set
+        {
+            if (value == _viewHeight) return;
+            _viewHeight = value;
+            UpdateAreaHeight();
+        }
+    }
+
+    /// <summary>An advance to the next tab is on its way: the frame's timer has to tick (<see cref="Tick"/>).</summary>
+    internal bool NeedsTicks => _advanceAt != null;
+
+    /// <summary>The frame's tick: a single choice made <see cref="AdvanceTime"/> ago moves the card on to the next tab.</summary>
+    internal void Tick()
+    {
+        if (_advanceAt is not { } at || Clock.Now < at) return;
+        _advanceAt = null;
+        if (_draft is { } draft && draft.Current == _advanceFrom && !draft.IsLast) draft.Current = _advanceFrom + 1;
+    }
+
+    private ChatStrings Strings => GetValue(StringsProperty) ?? ChatStrings.English;
+
+    /// <summary>
+    /// "Submit answers" can send: the frame's pause is over, every question of the request on screen has an answer, and the answers
+    /// together fit what the claude takes, so that the conversation cannot refuse them once they are sent.
+    /// </summary>
+    private bool CanSubmit =>
+        _armed && _request != null && ReferenceEquals(_request, _draftRequest) && _draft is { AllAnswered: true } draft && Fits(draft);
+
+    /// <summary>The answers together are no longer than the claude's <see cref="AskUserQuestion.MaxAnswersLength"/>.</summary>
+    private static bool Fits(QuestionDraft draft)
+    {
+        long length = 0;
+        for (var i = 0; i < draft.Questions.Count; i++) length += draft.Answer(i).Length;
+        return length <= AskUserQuestion.MaxAnswersLength;
+    }
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == StringsProperty) Label();
+        else if (change.Property == EmProperty) UpdateAreaHeight();
+    }
+
+    private void SetDraft(QuestionDraft? draft)
+    {
+        if (_draft != null) _draft.Changed -= OnDraftChanged;
+        _draft = draft;
+        if (_draft != null) _draft.Changed += OnDraftChanged;
+        BuildTabs();
+        ShowQuestion();
+    }
+
+    private void OnDraftChanged()
+    {
+        if (_draft == null) return;
+        if (_draft.Current != _shown)
+        {
+            CancelAdvance(); // another tab: what was on its way from this one is no longer wanted
+            ShowQuestion();
+        }
+        else
+        {
+            UpdateChoices();
+        }
+        UpdateTabs();
+        UpdateSubmit();
+    }
+
+    /// <summary>One tab for each question, its header cut at 120 px; the tab on view underlined, a tab answered dimmed.</summary>
+    private void BuildTabs()
+    {
+        _tabs.Children.Clear();
+        _tabButtons.Clear();
+        var questions = _draft?.Questions ?? Array.Empty<AskedQuestion>();
+        for (var i = 0; i < questions.Count; i++)
+        {
+            var index = i;
+            var label = new TextBlock { Text = questions[i].Header };
+            label.Classes.Add("ClaudeChatQuestionTabLabel");
+            var tab = new Button { Content = label };
+            tab.Classes.Add("ClaudeChatButton");
+            tab.Classes.Add("ClaudeChatQuestionTab");
+            AutomationProperties.SetName(tab, questions[i].Header);
+            tab.Click += (_, _) => ShowTab(index);
+            _tabs.Children.Add(tab);
+            _tabButtons.Add(tab);
+        }
+        UpdateTabs();
+    }
+
+    private void UpdateTabs()
+    {
+        var draft = _draft;
+        for (var i = 0; i < _tabButtons.Count; i++)
+        {
+            _tabButtons[i].Classes.Set("current", draft != null && draft.Current == i);
+            _tabButtons[i].Classes.Set("answered", draft != null && draft.IsAnswered(i));
+        }
+    }
+
+    /// <summary>A tab clicked: its question; a folded card opens on it.</summary>
+    private void ShowTab(int index)
+    {
+        if (_draft == null) return;
+        CancelAdvance();
+        _draft.Current = index;
+        if (_folded) FoldClicked?.Invoke();
+    }
+
+    /// <summary>
+    /// The question of the tab on view, with a row for each option and "Other" last, "Other"'s field under it; with no draft, "No
+    /// questions provided". Built anew for each question, so that no row of another one keeps the keyboard.
+    /// </summary>
+    private void ShowQuestion()
+    {
+        _options.Children.Clear();
+        _rows.Clear();
+        _otherRow = null;
+        _otherText = null;
+        _area.SetCurrentValue(ScrollViewer.OffsetProperty, default(Vector)); // a question starts at its top
+        var draft = _draft;
+        _empty.IsVisible = draft == null;
+        _question.IsVisible = draft != null;
+        _options.IsVisible = draft != null;
+        if (draft == null)
+        {
+            _shown = -1;
+            _field.IsVisible = false;
+            return;
+        }
+        var index = draft.Current;
+        var asked = draft.Questions[index];
+        _shown = index;
+        _question.Text = asked.Question;
+        foreach (var option in asked.Options) AddRow(index, asked.MultiSelect, option.Label, option.Description);
+        AddRow(index, asked.MultiSelect, null, null);
+        _options.Children.Add(_field);
+        UpdateChoices();
+    }
+
+    /// <summary>A row of the question: a radio button for a single choice, a check box for a multiple one; null is "Other".</summary>
+    private void AddRow(int question, bool multiple, string? label, string? description)
+    {
+        var text = new TextBlock { Text = label ?? Strings.QuestionOther };
+        text.Classes.Add("ClaudeChatQuestionLabel");
+        var content = new StackPanel { Children = { text } };
+        if (!string.IsNullOrEmpty(description))
+        {
+            var note = new TextBlock { Text = description };
+            note.Classes.Add("ClaudeChatQuestionDescription");
+            content.Children.Add(note);
+        }
+        ToggleButton row = multiple ? new CheckBox() : new RadioButton();
+        row.Content = content;
+        row.Classes.Add("ClaudeChatQuestionOption");
+        AutomationProperties.SetName(row, text.Text);
+        row.Click += (_, _) => Choose(question, label);
+        if (label == null)
+        {
+            row.Classes.Add("other");
+            _otherRow = row;
+            _otherText = text;
+        }
+        _options.Children.Add(row);
+        _rows.Add((row, label));
+    }
+
+    /// <summary>
+    /// A row clicked, before the pause too: the draft chooses it. A single choice on a question that is not the last moves on to the
+    /// next tab <see cref="AdvanceTime"/> later; "Other" never does, and takes the keyboard to its field once chosen.
+    /// </summary>
+    private void Choose(int question, string? label)
+    {
+        var draft = _draft;
+        if (draft == null || question != _shown) return;
+        if (label == null)
+        {
+            CancelAdvance();
+            draft.ChooseOther(question);
+            if (draft.OtherChosen(question)) _field.Focus(NavigationMethod.Tab);
+            return;
+        }
+        draft.Choose(question, label);
+        if (!draft.Questions[question].MultiSelect && !draft.IsLast) StartAdvance(question);
+    }
+
+    /// <summary>The rows as the draft has them, and "Other"'s field with its text while "Other" is chosen.</summary>
+    private void UpdateChoices()
+    {
+        var draft = _draft;
+        if (draft == null || _shown < 0) return;
+        var chosen = draft.Chosen(_shown);
+        foreach (var (row, label) in _rows)
+            row.SetCurrentValue(ToggleButton.IsCheckedProperty, label == null ? draft.OtherChosen(_shown) : chosen.Contains(label));
+        _field.IsVisible = draft.OtherChosen(_shown);
+        WriteField(draft.Typed(_shown));
+    }
+
+    /// <summary>
+    /// What is typed in "Other"'s field goes to the draft, which keeps it as it can be sent: when it keeps something else (a text the
+    /// box's limit cut inside a pair, half a pair from a paste), the field gets the draft's text back, with the caret at its end.
+    /// </summary>
+    private void OnFieldChanged()
+    {
+        if (_writingField || _draft is not { } draft || _shown < 0) return;
+        var typed = _field.Text ?? "";
+        draft.SetTyped(_shown, typed);
+        WriteField(draft.Typed(_shown));
+    }
+
+    private void WriteField(string text)
+    {
+        if ((_field.Text ?? "") == text) return;
+        _writingField = true;
+        try
+        {
+            _field.Text = text;
+            _field.CaretIndex = text.Length;
+        }
+        finally
+        {
+            _writingField = false;
+        }
+    }
+
+    private void StartAdvance(int question)
+    {
+        _advanceFrom = question;
+        _advanceAt = Clock.Now + AdvanceTime;
+        TicksNeeded?.Invoke();
+    }
+
+    private void CancelAdvance() => _advanceAt = null;
+
+    private void Submit()
+    {
+        if (!CanSubmit) return; // drawn disabled then; nothing goes that the conversation could refuse
+        Submitted?.Invoke(_draft!.Answers());
+    }
+
+    private void Decline()
+    {
+        if (_armed && _request != null) Declined?.Invoke(); // it may have just appeared under the pointer
+    }
+
+    private void UpdateSubmit() => _submit.IsEnabled = CanSubmit;
+
+    /// <summary>Folded, only the bar is left; the fold button names the other state.</summary>
+    private void UpdateFold()
+    {
+        var name = _folded ? Strings.PermissionExpand : Strings.PermissionCollapse;
+        _bar.Classes.Set("folded", _folded);
+        _fold.Classes.Set("folded", _folded);
+        AutomationProperties.SetName(_fold, name);
+        ToolTip.SetTip(_fold, name);
+        _body.IsVisible = !_folded;
+        _submit.IsVisible = !_folded;
+        _hint.IsVisible = !_folded;
+    }
+
+    /// <summary>
+    /// The question area's most height: the extension's clamp(4em, 70vh - 8.5em, 40vh), the em being the card's font. No ceiling
+    /// while the view's height is unknown; the frame's own (70 % of the view) holds anyway.
+    /// </summary>
+    private void UpdateAreaHeight()
+    {
+        var em = GetValue(EmProperty);
+        _area.MaxHeight = _viewHeight > 0
+            ? Math.Max(AreaMinEm * em, Math.Min(AreaViewShare * _viewHeight - AreaLessEm * em, AreaMaxShare * _viewHeight))
+            : double.PositiveInfinity;
+    }
+
+    /// <summary>The lines over and under the question show the widget's border where there is more to scroll to, as the reason's do.</summary>
+    private void UpdateEdges()
+    {
+        var hidden = _area.Extent.Height - _area.Viewport.Height;
+        var scrolls = hidden > 0.5;
+        _topLine.Classes.Set("more", scrolls && _area.Offset.Y > 0.5);
+        _bottomLine.Classes.Set("more", scrolls && _area.Offset.Y < hidden - 0.5);
+    }
+
+    private void Label()
+    {
+        var strings = Strings;
+        _submitText.Text = strings.QuestionSubmit;
+        _hint.Text = strings.PermissionEscToCancel;
+        _empty.Text = strings.QuestionNoQuestions;
+        _field.Watermark = strings.QuestionTypeYourAnswer;
+        AutomationProperties.SetName(_close, strings.QuestionClose);
+        ToolTip.SetTip(_close, strings.QuestionClose);
+        if (_otherText != null) _otherText.Text = strings.QuestionOther;
+        if (_otherRow != null) AutomationProperties.SetName(_otherRow, strings.QuestionOther);
+        UpdateFold();
+    }
+}

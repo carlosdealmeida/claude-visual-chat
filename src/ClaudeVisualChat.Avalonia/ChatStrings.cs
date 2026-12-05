@@ -237,6 +237,24 @@ public sealed record ChatStrings
         PlanCommentsIncluded = "{0} comentários irão junto como retorno",
         PlanSendFeedback = "Enviar retorno e continuar planejando",
         WaitingForPermission = "Aguardando permissão…",
+        WaitingForAnswer = "Aguardando a sua resposta…",
+        QuestionSubmit = "Enviar respostas",
+        QuestionOther = "Outra",
+        QuestionTypeYourAnswer = "Digite a sua resposta…",
+        QuestionNoPreview = "Sem prévia para esta opção",
+        QuestionPauseTyping = "Pare de digitar e depois responda",
+        QuestionClose = "Fechar",
+        QuestionNoQuestions = "Nenhuma pergunta recebida",
+        QuestionAnswerNeeded = "Responda antes de continuar",
+        QuestionPreview = "Prévia: {0}",
+        QuestionTitle = "Pergunta",
+        QuestionsTitle = "Perguntas",
+        QuestionAnswered = "Respondida",
+        QuestionDeclined = "Recusada",
+        QuestionNoAnswer = "Sem resposta",
+        QuestionSessionEnded = "A sessão terminou antes da resposta",
+        QuestionCountOne = "{0} pergunta",
+        QuestionCountMany = "{0} perguntas",
         AllowAlwaysOneRule = "Sim, permitir {0} para {1}",
         AllowAlwaysTwoRules = "Sim, permitir {0} e {1} para {2}",
         AllowAlwaysManyRules = "Sim, permitir {0} e {1} para {2}",
@@ -1213,6 +1231,63 @@ public sealed record ChatStrings
 
     /// <summary>Above the reply box, while a request waits for the typing in it to pause.</summary>
     public string WaitingForPermission { get; init; } = "Waiting for permission…";
+
+    /// <summary>The same, while the request that waits is a question (<c>AskUserQuestion</c>).</summary>
+    public string WaitingForAnswer { get; init; } = "Waiting for your answer…";
+
+    /// <summary>The question card's button, under the questions: it sends every answer at once.</summary>
+    public string QuestionSubmit { get; init; } = "Submit answers";
+
+    /// <summary>The question card's last option of each question, which opens a field for an answer in the user's words.</summary>
+    public string QuestionOther { get; init; } = "Other";
+
+    /// <summary>The placeholder of that field.</summary>
+    public string QuestionTypeYourAnswer { get; init; } = "Type your answer…";
+
+    /// <summary>The question card's preview of an option that has none (and of "Other").</summary>
+    public string QuestionNoPreview { get; init; } = "No preview for this option";
+
+    /// <summary>The question card's hint while it holds a key that would send, because the user was typing a moment ago.</summary>
+    public string QuestionPauseTyping { get; init; } = "Pause typing, then answer";
+
+    /// <summary>The name and tooltip of the × in the question card's bar of tabs, which declines to answer.</summary>
+    public string QuestionClose { get; init; } = "Close";
+
+    /// <summary>
+    /// The question card of a request whose questions cannot be read, or that came with its answers already: it can only be
+    /// declined.
+    /// </summary>
+    public string QuestionNoQuestions { get; init; } = "No questions provided";
+
+    /// <summary>What a screen reader hears when Enter asks to go on from a question that has no answer yet.</summary>
+    public string QuestionAnswerNeeded { get; init; } = "Answer needed before you continue";
+
+    /// <summary>The accessible name of the question card's preview; <c>{0}</c> is the label of the option it shows.</summary>
+    public string QuestionPreview { get; init; } = "Preview: {0}";
+
+    /// <summary>The name of a question's row in the conversation, with one question (or questions that cannot be read).</summary>
+    public string QuestionTitle { get; init; } = "Question";
+
+    /// <summary>The same, with more than one.</summary>
+    public string QuestionsTitle { get; init; } = "Questions";
+
+    /// <summary>The state under a question's row once the user answered it.</summary>
+    public string QuestionAnswered { get; init; } = "Answered";
+
+    /// <summary>The state under a question's row once the user declined it.</summary>
+    public string QuestionDeclined { get; init; } = "Declined";
+
+    /// <summary>The state under a question's row that got no answer (the claude went on, or the turn ended without one).</summary>
+    public string QuestionNoAnswer { get; init; } = "No answer";
+
+    /// <summary>The state under a question's row in a saved conversation that ends while it still waited.</summary>
+    public string QuestionSessionEnded { get; init; } = "Session ended before an answer";
+
+    /// <summary>After that state, with one question; <c>{0}</c> is the count.</summary>
+    public string QuestionCountOne { get; init; } = "{0} question";
+
+    /// <summary>The same with more; <c>{0}</c> is the count.</summary>
+    public string QuestionCountMany { get; init; } = "{0} questions";
 
     /// <summary>Option 2 with one rule; <c>{0}</c> is the rule ("npm"), <c>{1}</c> where it is saved (<see cref="AllowAlwaysThisSession"/> and the like).</summary>
     public string AllowAlwaysOneRule { get; init; } = "Yes, allow {0} for {1}";
@@ -2808,6 +2883,13 @@ public sealed record ChatStrings
     internal string FormatUseToolQuestion(string toolName) => PermissionUseToolQuestion.Replace("{0}", toolName ?? "");
 
     internal string FormatMorePending(int count) => MorePending.Replace("{0}", FormatNumber(count));
+
+    /// <summary><see cref="QuestionPreview"/> with the option's label: "Preview: PostgreSQL".</summary>
+    internal string FormatQuestionPreview(string label) => QuestionPreview.Replace("{0}", label ?? "");
+
+    /// <summary><see cref="QuestionCountOne"/> or <see cref="QuestionCountMany"/> with the count: "2 questions".</summary>
+    internal string FormatQuestionCount(int count) =>
+        (count == 1 ? QuestionCountOne : QuestionCountMany).Replace("{0}", FormatNumber(count));
 
     /// <summary><see cref="PlanComments"/> with the count: "Comments (2)".</summary>
     internal string FormatPlanComments(int count) => PlanComments.Replace("{0}", FormatNumber(count));

@@ -204,6 +204,9 @@
     <x:Double x:Key="ClaudeChat.PromptLineHeight">21.45</x:Double>
     <x:Double x:Key="ClaudeChat.PromptCodeFontSize">12.87</x:Double> <!-- .9em of the request -->
     <x:Double x:Key="ClaudeChat.PromptHintFontSize">12.155</x:Double> <!-- .85em of the request: "Esc to cancel" -->
+    <x:Double x:Key="ClaudeChat.QuestionTextFontSize">13.585</x:Double>  <!-- .95em of the request: the question card's question -->
+    <x:Double x:Key="ClaudeChat.QuestionLabelFontSize">12.87</x:Double>  <!-- .9em of the request: an option's label, "Other"'s field -->
+    <x:Double x:Key="ClaudeChat.QuestionSmallFontSize">12.155</x:Double> <!-- .85em of the request: the tabs, an option's description -->
     <!-- the plan card's list of comments scrolls past this (the extension's clamp(4em, 70vh - 16em, 40vh) in a window of some 600 px) -->
     <x:Double x:Key="ClaudeChat.PlanCommentsMaxHeight">160</x:Double>
 
@@ -2099,7 +2102,7 @@
   <!-- the card's fold button, at its top right: 20 px, 4 px from the top and the right (8 px from the top when folded), the arrow
        12 px inside a padding of 4; the secondary color, the toolbar's hover with the pointer or the keyboard on it, .8 pressed. It
        stands on the card's own background (input.background), so that the block of the title, scrolled under it, does not show
-       through -->
+       through. The question card's × (ClaudeChatQuestionClose) looks the same -->
   <Style Selector="Border.ClaudeChatPermissionFoldBack">
     <Setter Property="Background" Value="{DynamicResource ClaudeChat.InputBackground}" />
     <Setter Property="CornerRadius" Value="4" />
@@ -2108,20 +2111,20 @@
   <Style Selector="Border.ClaudeChatPermissionFoldBack.folded">
     <Setter Property="Margin" Value="0,-1,-5,0" />
   </Style>
-  <Style Selector="Button.ClaudeChatPermissionFold">
+  <Style Selector="Button.ClaudeChatPermissionFold, Button.ClaudeChatQuestionClose">
     <Setter Property="Width" Value="20" />
     <Setter Property="Height" Value="20" />
     <Setter Property="Padding" Value="4" />
     <Setter Property="CornerRadius" Value="4" />
     <Setter Property="Foreground" Value="{DynamicResource ClaudeChat.ForegroundMuted}" />
   </Style>
-  <Style Selector="Button.ClaudeChatPermissionFold:pointerover, Button.ClaudeChatPermissionFold:focus-visible">
+  <Style Selector="Button.ClaudeChatPermissionFold:pointerover, Button.ClaudeChatPermissionFold:focus-visible, Button.ClaudeChatQuestionClose:pointerover, Button.ClaudeChatQuestionClose:focus-visible">
     <Setter Property="Foreground" Value="{DynamicResource ClaudeChat.Foreground}" />
   </Style>
-  <Style Selector="Button.ClaudeChatPermissionFold:pointerover /template/ Border#PART_ChatButton, Button.ClaudeChatPermissionFold:focus-visible /template/ Border#PART_ChatButton">
+  <Style Selector="Button.ClaudeChatPermissionFold:pointerover /template/ Border#PART_ChatButton, Button.ClaudeChatPermissionFold:focus-visible /template/ Border#PART_ChatButton, Button.ClaudeChatQuestionClose:pointerover /template/ Border#PART_ChatButton, Button.ClaudeChatQuestionClose:focus-visible /template/ Border#PART_ChatButton">
     <Setter Property="Background" Value="{DynamicResource ClaudeChat.HoverBackground}" />
   </Style>
-  <Style Selector="Button.ClaudeChatPermissionFold:pressed">
+  <Style Selector="Button.ClaudeChatPermissionFold:pressed, Button.ClaudeChatQuestionClose:pressed">
     <Setter Property="Opacity" Value="0.8" />
   </Style>
   <Style Selector="Path.ClaudeChatPermissionFoldIcon">
@@ -2202,6 +2205,244 @@
   <Style Selector="TextBlock.ClaudeChatPermissionWaiting">
     <Setter Property="Foreground" Value="{DynamicResource ClaudeChat.ForegroundMuted}" />
     <Setter Property="FontSize" Value="{DynamicResource ClaudeChat.FontSize}" />
+  </Style>
+
+  <!-- ===== the question card (an AskUserQuestion request), in the frame of the permission card, as the extension 2.1.332 draws it:
+       a bar of tabs, the question and its options, which scroll, "1 Submit answers" and "Esc to cancel" ===== -->
+
+  <!-- the bar: 4 px over and under the tabs, 4 px into the frame's padding at the top, 12 px over the question (folded, the bar is
+       all that is left, and it takes 4 px of the padding under it too); 10 px between the tabs, and before the fold button and the × -->
+  <Style Selector="Border.ClaudeChatQuestionBar">
+    <Setter Property="Padding" Value="0,4" />
+    <Setter Property="Margin" Value="0,-4,0,12" />
+  </Style>
+  <Style Selector="Border.ClaudeChatQuestionBar.folded">
+    <Setter Property="Margin" Value="0,-4,0,-4" />
+  </Style>
+  <Style Selector="StackPanel.ClaudeChatQuestionTabs">
+    <Setter Property="Spacing" Value="10" />
+  </Style>
+  <Style Selector="Border.ClaudeChatQuestionBar Button.ClaudeChatPermissionFold, Border.ClaudeChatQuestionBar Button.ClaudeChatQuestionClose">
+    <Setter Property="Margin" Value="10,0,0,0" />
+  </Style>
+  <Style Selector="Viewbox.ClaudeChatQuestionCloseIcon">
+    <Setter Property="Width" Value="12" />
+    <Setter Property="Height" Value="12" />
+  </Style>
+  <!-- the × on its 16 px box, drawn at 12 px: a 2 px line there is the chevron's 1.5 -->
+  <Style Selector="Path.ClaudeChatQuestionCloseIcon">
+    <Setter Property="Data" Value="{DynamicResource ClaudeChat.Icon.Close}" />
+    <Setter Property="Width" Value="16" />
+    <Setter Property="Height" Value="16" />
+    <Setter Property="Stroke" Value="{Binding $parent[Button].Foreground}" />
+    <Setter Property="StrokeThickness" Value="2" />
+    <Setter Property="StrokeLineCap" Value="Round" />
+  </Style>
+  <!-- a tab: no background, 4 px over and under its header and 2 px beside it, .85em at weight 500, a 2 px line under it in the
+       accent on the tab on view; a tab with its answer in descriptionForeground at weight 400; .8 under the pointer. The header stops
+       at 120 px, with an ellipsis -->
+  <Style Selector="Button.ClaudeChatQuestionTab">
+    <Setter Property="Padding" Value="2,4" />
+    <Setter Property="CornerRadius" Value="0" />
+    <Setter Property="BorderThickness" Value="0,0,0,2" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="FontSize" Value="{DynamicResource ClaudeChat.QuestionSmallFontSize}" />
+    <Setter Property="FontWeight" Value="Medium" />
+  </Style>
+  <Style Selector="Button.ClaudeChatQuestionTab.current">
+    <Setter Property="BorderBrush" Value="{DynamicResource ClaudeChat.AccentFill}" />
+  </Style>
+  <Style Selector="Button.ClaudeChatQuestionTab.answered">
+    <Setter Property="Foreground" Value="{DynamicResource ClaudeChat.ForegroundMuted}" />
+    <Setter Property="FontWeight" Value="Normal" />
+  </Style>
+  <Style Selector="Button.ClaudeChatQuestionTab:pointerover">
+    <Setter Property="Opacity" Value="0.8" />
+  </Style>
+  <Style Selector="Button.ClaudeChatQuestionTab:focus-visible /template/ Border#PART_ChatButton">
+    <Setter Property="BoxShadow" Value="{DynamicResource ClaudeChat.ToolContentFocusShadow}" />
+  </Style>
+  <Style Selector="TextBlock.ClaudeChatQuestionTabLabel">
+    <Setter Property="MaxWidth" Value="120" />
+    <Setter Property="TextWrapping" Value="NoWrap" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+  </Style>
+  <!-- the question and its options scroll 8 px under the bar, as wide as the frame's padding (the scroll bar at its edge, the text
+       where the bar's is), between the reason's 1 px lines, which show where there is more to scroll to. The most height is the
+       code's: max(4em, min(70 % of the view - 8.5em, 40 % of the view)) -->
+  <Style Selector="DockPanel.ClaudeChatQuestionBody">
+    <Setter Property="Margin" Value="-8,8" />
+  </Style>
+  <!-- the question over its options, 8 px apart: .95em at weight 500; the options 2 px apart -->
+  <Style Selector="StackPanel.ClaudeChatQuestionBlock">
+    <Setter Property="Spacing" Value="8" />
+    <Setter Property="Margin" Value="8,0" />
+  </Style>
+  <Style Selector="TextBlock.ClaudeChatQuestionText">
+    <Setter Property="Foreground" Value="{DynamicResource ClaudeChat.Foreground}" />
+    <Setter Property="FontSize" Value="{DynamicResource ClaudeChat.QuestionTextFontSize}" />
+    <Setter Property="FontWeight" Value="Medium" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+  <Style Selector="TextBlock.ClaudeChatQuestionEmpty">
+    <Setter Property="Foreground" Value="{DynamicResource ClaudeChat.ForegroundMuted}" />
+    <Setter Property="FontSize" Value="{DynamicResource ClaudeChat.QuestionTextFontSize}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+  <Style Selector="StackPanel.ClaudeChatQuestionOptions">
+    <Setter Property="Spacing" Value="2" />
+  </Style>
+  <!-- an option: a row with 4 px over and under it and 8 px beside, 4 px corners and nothing behind it but the toolbar's hover under
+       the pointer; reached with the keyboard, the accent's 1 px line inside it (its border, which takes 1 px of that padding). A
+       template of its own, so the app's theme draws none of its radio buttons and check boxes here -->
+  <Style Selector=":is(ToggleButton).ClaudeChatQuestionOption">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource ClaudeChat.Foreground}" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="Padding" Value="7,3" />
+    <Setter Property="MinWidth" Value="0" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="VerticalAlignment" Value="Top" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="VerticalContentAlignment" Value="Top" />
+    <Setter Property="FontSize" Value="{DynamicResource ClaudeChat.QuestionLabelFontSize}" />
+    <Setter Property="FontWeight" Value="Normal" />
+    <Setter Property="FocusAdorner" Value="{x:Null}" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="Template">
+      <ControlTemplate TargetType="ToggleButton">
+        <Border Name="PART_QuestionRow"
+                Background="{TemplateBinding Background}"
+                BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}"
+                CornerRadius="{TemplateBinding CornerRadius}"
+                Padding="{TemplateBinding Padding}">
+          <DockPanel>
+            <Border Name="PART_QuestionMark" DockPanel.Dock="Left">
+              <Panel>
+                <Ellipse Name="PART_QuestionDot" />
+                <Viewbox Name="PART_QuestionCheck">
+                  <Path Name="PART_QuestionCheckLine" />
+                </Viewbox>
+              </Panel>
+            </Border>
+            <ContentPresenter Name="PART_QuestionContent"
+                              Content="{TemplateBinding Content}"
+                              ContentTemplate="{TemplateBinding ContentTemplate}"
+                              HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                              VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+          </DockPanel>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector=":is(ToggleButton).ClaudeChatQuestionOption:pointerover">
+    <Setter Property="Background" Value="{DynamicResource ClaudeChat.HoverBackground}" />
+  </Style>
+  <Style Selector=":is(ToggleButton).ClaudeChatQuestionOption:focus-visible">
+    <Setter Property="BorderBrush" Value="{DynamicResource ClaudeChat.AccentFill}" />
+  </Style>
+  <!-- its mark, 10 px before the label and 2 px lower: a circle (one choice) or a box with 3 px corners (more than one) of 16 px, a
+       1.5 px line in descriptionForeground; chosen, the accent fills it, with an 8 px dot or a 2 px check of 12 px in the accent's
+       text color -->
+  <Style Selector=":is(ToggleButton).ClaudeChatQuestionOption /template/ Border#PART_QuestionMark">
+    <Setter Property="Width" Value="16" />
+    <Setter Property="Height" Value="16" />
+    <Setter Property="Margin" Value="0,2,10,0" />
+    <Setter Property="VerticalAlignment" Value="Top" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="1.5" />
+    <Setter Property="BorderBrush" Value="{DynamicResource ClaudeChat.ForegroundMuted}" />
+  </Style>
+  <Style Selector="RadioButton.ClaudeChatQuestionOption /template/ Border#PART_QuestionMark">
+    <Setter Property="CornerRadius" Value="8" />
+  </Style>
+  <Style Selector="CheckBox.ClaudeChatQuestionOption /template/ Border#PART_QuestionMark">
+    <Setter Property="CornerRadius" Value="3" />
+  </Style>
+  <Style Selector=":is(ToggleButton).ClaudeChatQuestionOption:checked /template/ Border#PART_QuestionMark">
+    <Setter Property="Background" Value="{DynamicResource ClaudeChat.AccentFill}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource ClaudeChat.AccentFill}" />
+  </Style>
+  <Style Selector=":is(ToggleButton).ClaudeChatQuestionOption /template/ Ellipse#PART_QuestionDot">
+    <Setter Property="Width" Value="8" />
+    <Setter Property="Height" Value="8" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Fill" Value="{DynamicResource ClaudeChat.AccentForeground}" />
+    <Setter Property="IsVisible" Value="False" />
+  </Style>
+  <Style Selector="RadioButton.ClaudeChatQuestionOption:checked /template/ Ellipse#PART_QuestionDot">
+    <Setter Property="IsVisible" Value="True" />
+  </Style>
+  <Style Selector=":is(ToggleButton).ClaudeChatQuestionOption /template/ Viewbox#PART_QuestionCheck">
+    <Setter Property="Width" Value="12" />
+    <Setter Property="Height" Value="12" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="IsVisible" Value="False" />
+  </Style>
+  <Style Selector="CheckBox.ClaudeChatQuestionOption:checked /template/ Viewbox#PART_QuestionCheck">
+    <Setter Property="IsVisible" Value="True" />
+  </Style>
+  <!-- the check of the model menu, on its 24 px box, drawn at 12 px: a 4 px line there is 2 px -->
+  <Style Selector=":is(ToggleButton).ClaudeChatQuestionOption /template/ Path#PART_QuestionCheckLine">
+    <Setter Property="Data" Value="{DynamicResource ClaudeChat.Icon.Check}" />
+    <Setter Property="Width" Value="24" />
+    <Setter Property="Height" Value="24" />
+    <Setter Property="Stroke" Value="{DynamicResource ClaudeChat.AccentForeground}" />
+    <Setter Property="StrokeThickness" Value="4" />
+    <Setter Property="StrokeLineCap" Value="Round" />
+    <Setter Property="StrokeJoin" Value="Round" />
+  </Style>
+  <!-- the label, .9em at weight 500, over the description, .85em in descriptionForeground -->
+  <Style Selector="TextBlock.ClaudeChatQuestionLabel">
+    <Setter Property="Foreground" Value="{DynamicResource ClaudeChat.Foreground}" />
+    <Setter Property="FontSize" Value="{DynamicResource ClaudeChat.QuestionLabelFontSize}" />
+    <Setter Property="FontWeight" Value="Medium" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+  <Style Selector="TextBlock.ClaudeChatQuestionDescription">
+    <Setter Property="Foreground" Value="{DynamicResource ClaudeChat.ForegroundMuted}" />
+    <Setter Property="FontSize" Value="{DynamicResource ClaudeChat.QuestionSmallFontSize}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+  <!-- "Other"'s field, under its label once chosen: where the label starts (the row's 8 px, the mark's 16 and its 10), 6 px under it
+       (the row's 4 and the options' 2), to the row's 8 px at the right; the frame's border, .9em, up to 120 px and then it scrolls -->
+  <Style Selector="TextBox.ClaudeChatQuestionField">
+    <Setter Property="Margin" Value="34,0,8,0" />
+    <Setter Property="FontSize" Value="{DynamicResource ClaudeChat.QuestionLabelFontSize}" />
+    <Setter Property="MaxHeight" Value="120" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+  <Style Selector="TextBox.ClaudeChatQuestionField /template/ Border#PART_BorderElement, TextBox.ClaudeChatQuestionField:pointerover /template/ Border#PART_BorderElement">
+    <Setter Property="BorderBrush" Value="{DynamicResource ClaudeChat.InputBorder}" />
+  </Style>
+  <Style Selector="TextBox.ClaudeChatQuestionField:focus /template/ Border#PART_BorderElement">
+    <Setter Property="BorderBrush" Value="{DynamicResource ClaudeChat.InputActiveBorder}" />
+  </Style>
+  <!-- "1 Submit answers": an option across the card, 8 px under the questions, in the accent and bold, as the extension draws the
+       card's answer; at 50 % while it cannot send (an answer missing, or the half second after the card came) -->
+  <Style Selector="controls|QuestionCard Button.ClaudeChatOption.primary">
+    <Setter Property="Background" Value="{DynamicResource ClaudeChat.AccentFill}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource ClaudeChat.AccentFill}" />
+    <Setter Property="Foreground" Value="{DynamicResource ClaudeChat.AccentForeground}" />
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="Margin" Value="0,8,0,0" />
+  </Style>
+  <Style Selector="controls|QuestionCard Button.ClaudeChatOption.primary:pointerover /template/ Border#PART_ChatButton">
+    <Setter Property="Background" Value="{DynamicResource ClaudeChat.AccentFill}" />
+  </Style>
+  <Style Selector="controls|QuestionCard Button.ClaudeChatOption:disabled">
+    <Setter Property="Opacity" Value="0.5" />
+    <Setter Property="Cursor" Value="Arrow" />
+  </Style>
+  <!-- "Esc to cancel", 8 px under the button -->
+  <Style Selector="controls|QuestionCard TextBlock.ClaudeChatPermissionHint">
+    <Setter Property="Margin" Value="0,8,0,0" />
   </Style>
 
   <!-- ===== the reply box: 680 px, 8 px corners, the text over a bar of 36 px ===== -->
