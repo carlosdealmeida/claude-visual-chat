@@ -519,11 +519,43 @@ public class QuestionPreviewTests
     }
 
     [AvaloniaFact]
+    public void The_mouse_moves_only_the_preview_and_the_keyboard_comes_back_on_the_choice()
+    {
+        var clock = new ManualClock();
+        var ui = Opening(FiveLines, clock);
+        clock.Advance(500);                                                            // after the pause: Enter counts
+        ui.Prompt.Tick();
+        UiHelpers.Click(ui.Window, ui.Option("SQLite"));                               // chosen, with the keyboard on it
+        Assert.Same(ui.Option("SQLite"), UiHelpers.Focused(ui.Window));
+
+        ui.Hover(ui.Option("PostgreSQL"));                                             // the mouse rests on another option
+        clock.Advance(150);
+        ui.Prompt.Tick();
+        Assert.Equal("PostgreSQL", ui.Caption.Text);                                   // the preview follows it...
+        Assert.Same(ui.Option("SQLite"), UiHelpers.Focused(ui.Window));               // ...and nothing else
+
+        ui.Window.Content = null;                                                      // the keyboard given back
+        UiHelpers.Pump();
+        ui.Window.Content = ui.View;
+        UiHelpers.Pump();
+        Assert.Same(ui.Option("SQLite"), UiHelpers.Focused(ui.Window));               // on the choice, not where the mouse was
+        Assert.Equal("SQLite", ui.Caption.Text);                                       // and the preview with it
+
+        clock.Advance(500);                                                            // the pause of the card come back
+        ui.Prompt.Tick();
+        UiHelpers.Press(ui.Window, Key.Enter);                                         // Enter on the chosen option of the last question
+        Assert.Equal(new[] { "SQLite" }, ui.Card.Draft!.Chosen(0));
+        var answer = Assert.Single(ui.Answers);
+        Assert.Equal(new[] { new QuestionAnswer(FirstQuestion, "SQLite") }, answer.Answers);
+        ui.Window.Close();
+    }
+
+    [AvaloniaFact]
     public void A_change_on_its_way_is_dropped_when_the_view_goes_away_and_the_highlight_stays()
     {
         var clock = new ManualClock();
         var ui = Opening(clock: clock);
-        ui.Option("SQLite").Focus(NavigationMethod.Tab);
+        ui.Option("SQLite").Focus(NavigationMethod.Tab);                               // the keyboard moved off the first option
         UiHelpers.Pump();
         Assert.Equal("SQLite", ui.Caption.Text);
 
@@ -552,6 +584,7 @@ public class QuestionPreviewTests
         ui.Window.Content = ui.View;
         UiHelpers.Pump();
         Stayed("after leaving the window");
+        Assert.Same(ui.Option("SQLite"), UiHelpers.Focused(ui.Window));               // the keyboard comes back where it was
         Assert.Empty(ui.Answers);
         ui.Window.Close();
     }

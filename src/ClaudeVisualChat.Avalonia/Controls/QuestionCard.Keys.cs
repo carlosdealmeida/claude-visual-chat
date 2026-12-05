@@ -41,8 +41,9 @@ internal sealed partial class QuestionCard
 
     /// <summary>
     /// Puts the keyboard where the card starts: on the chosen option of the question on view (the first chosen, in their order), or on
-    /// its first option; on the option the preview shows once the keyboard or the mouse moved it there (the card comes back where it
-    /// was); on the fold button when folded, and on the × when there is nothing to answer.
+    /// its first option; on a question with a preview, on the option the keyboard was last on, once it came to one (the card comes back
+    /// where the keyboard was, never where the mouse rested); on the fold button when folded, and on the × when there is nothing to
+    /// answer.
     /// </summary>
     internal void FocusStart() => FocusStart(NavigationMethod.Tab);
 
@@ -70,7 +71,7 @@ internal sealed partial class QuestionCard
     {
         if (_folded) return _fold;
         if (_draft is not { } draft || _shown < 0 || _rows.Count == 0) return _close;
-        if (MovedHighlight is { } highlighted) return highlighted;
+        if (KeyboardRow is { } before) return before;
         var chosen = draft.Chosen(_shown);
         foreach (var (row, label) in _rows)
         {

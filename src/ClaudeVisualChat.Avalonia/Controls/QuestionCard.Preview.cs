@@ -58,8 +58,8 @@ internal sealed partial class QuestionCard
     /// <summary>The row highlighted: the one the preview shows.</summary>
     private int _highlight;
 
-    /// <summary>The keyboard or the mouse moved the highlight since the question was drawn.</summary>
-    private bool _highlightMoved;
+    /// <summary>The row that last took the keyboard since the question was drawn; -1 before any.</summary>
+    private int _keyboardRow = -1;
 
     /// <summary>The row the mouse rests on, and when the preview moves to it; null when no change is on its way.</summary>
     private int _hoverRow = -1;
@@ -109,10 +109,16 @@ internal sealed partial class QuestionCard
     /// <summary>
     /// A row of the question follows the keyboard and the mouse for the preview. The mouse counts when it moves on the row (it rests there
     /// once it stops): a row that comes under a mouse at rest, as the next question's do after an advance, does not take the preview.
+    /// Only the keyboard is remembered for where it comes back (<see cref="KeyboardRow"/>): the mouse moves the preview and nothing else.
     /// </summary>
     private void WatchHighlight(ToggleButton row)
     {
-        row.GotFocus += (_, _) => Highlight(RowOf(row));
+        row.GotFocus += (_, _) =>
+        {
+            var index = RowOf(row);
+            if (index >= 0) _keyboardRow = index;
+            Highlight(index);
+        };
         row.PointerMoved += (_, _) => StartHover(row);
         row.PointerExited += (_, _) =>
         {
@@ -128,7 +134,7 @@ internal sealed partial class QuestionCard
     {
         CancelHover();
         _highlight = 0;
-        _highlightMoved = false;
+        _keyboardRow = -1;
         var asked = _draft is { } draft && _shown >= 0 ? draft.Questions[_shown] : null;
         _previewOn = asked is { MultiSelect: false } && asked.Options.Any(o => HasText(o.Preview));
         _previewLines = PreviewLeastLines;
@@ -196,16 +202,16 @@ internal sealed partial class QuestionCard
         CancelHover();
         if (!_previewOn || row < 0 || row >= _rows.Count || row == _highlight) return;
         _highlight = row;
-        _highlightMoved = true;
         ShowHighlight();
     }
 
     /// <summary>
-    /// The row the preview shows, once the keyboard or the mouse moved it there: the keyboard comes back to it when the card comes back
-    /// (<see cref="StartControl"/>), so the preview stays where it was. Null while the question shows no preview, or its first option
-    /// as it opened.
+    /// The option the keyboard was last on, on a question that shows a preview: the keyboard comes back to it when the card comes back
+    /// (<see cref="StartControl"/>), so neither it nor the preview jumps to the first option. Never where the mouse rested: a hover moves
+    /// only the preview, and once the keyboard is back the preview follows it. Null before the keyboard came to an option of the
+    /// question on view.
     /// </summary>
-    private ToggleButton? MovedHighlight => _previewOn && _highlightMoved && _highlight < _rows.Count ? _rows[_highlight].Row : null;
+    private ToggleButton? KeyboardRow => _previewOn && _keyboardRow >= 0 && _keyboardRow < _rows.Count ? _rows[_keyboardRow].Row : null;
 
     /// <summary>The mouse came to a row, or moved on it: the preview shows it <see cref="HoverTime"/> later, unless it is the one shown.</summary>
     private void StartHover(ToggleButton row)

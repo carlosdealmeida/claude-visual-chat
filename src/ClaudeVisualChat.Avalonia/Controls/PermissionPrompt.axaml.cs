@@ -403,7 +403,8 @@ internal partial class PermissionPrompt : UserControl
 
     /// <summary>
     /// Puts the keyboard on the option Enter starts on (option 1, or the desktop card's "No" with <c>default_to_no</c>), so Enter
-    /// and the digits answer at once; a question's on its card's chosen option, or its first (<see cref="QuestionCard.FocusStart()"/>).
+    /// and the digits answer at once; a question's on its card's chosen option, or its first, or, on a question with a preview, the
+    /// option the keyboard was last on (never where the mouse rested; <see cref="QuestionCard.FocusStart()"/>).
     /// Not while the card waits for the typing in the reply box.
     /// </summary>
     internal void FocusFirstOption()
