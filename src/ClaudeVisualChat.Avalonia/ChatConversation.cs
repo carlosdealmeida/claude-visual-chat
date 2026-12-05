@@ -1511,6 +1511,91 @@ public sealed class ChatConversation : ChatObservableObject
     public void AnswerPermission(PendingPermission request, PermissionDecision decision, string? message = null)
     {
         if (request == null) throw new ArgumentNullException(nameof(request));
+        Answer(request, decision, message, Array.Empty<QuestionAnswer>());
+    }
+
+    /// <summary>
+    /// Allows an <c>AskUserQuestion</c> request with the answers to its <see cref="PendingPermission.Questions"/>, as
+    /// <see cref="AnswerPermission"/> does: the request leaves the queue and <see cref="PermissionAnswered"/> carries the
+    /// <paramref name="answers"/> (<see cref="PermissionAnsweredEventArgs.Answers"/>) in the order given. Valid answers to a
+    /// request that already left the queue do nothing.
+    /// </summary>
+    /// <remarks>
+    /// Everything is checked first, before the queue is looked at, and a refused answer leaves the request queued. The
+    /// protocol library refuses the same answers when the command is written, but by then the request would be gone.
+    /// </remarks>
+    /// <exception cref="ArgumentNullException">The request, the list, an item, or the question or the answer of an item is null.</exception>
+    /// <exception cref="ArgumentException">
+    /// The request is not an <c>AskUserQuestion</c> with readable questions and no <c>answers</c> in its input; an answer names a
+    /// question the request did not ask (compared exactly) or repeats one; a question is left without an answer; an answer is empty,
+    /// only blank space or has a UTF-16 surrogate with no partner; or the answers together have more than
+    /// <see cref="AskUserQuestion.MaxAnswersLength"/> characters.
+    /// </exception>
+    public void AnswerQuestions(PendingPermission request, IReadOnlyList<QuestionAnswer> answers)
+    {
+        if (request == null) throw new ArgumentNullException(nameof(request));
+        if (answers == null) throw new ArgumentNullException(nameof(answers));
+        foreach (var item in answers)
+        {
+            if (item == null || item.Question == null || item.Answer == null)
+                throw new ArgumentNullException(nameof(answers), "An answer, its question or its text is null.");
+        }
+        CheckQuestionAnswers(request, answers);
+        Answer(request, PermissionDecision.Allow, null, answers);
+    }
+
+    /// <summary>
+    /// The part of the protocol library's rule for answers that can be told without its (internal) check: the same
+    /// refusals, so that none of them comes after the request left the queue.
+    /// </summary>
+    private static void CheckQuestionAnswers(PendingPermission request, IReadOnlyList<QuestionAnswer> answers)
+    {
+        if (request.Questions is not { } questions)
+            throw new ArgumentException("The request has no readable questions to answer.", nameof(request));
+        if (request.InputHasAnswers)
+            throw new ArgumentException("The request input already has answers.", nameof(request));
+        var asked = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var question in questions) asked.Add(question.Question);
+        var answered = new HashSet<string>(StringComparer.Ordinal);
+        long length = 0;
+        foreach (var item in answers)
+        {
+            if (!asked.Contains(item.Question))
+                throw new ArgumentException("An answer names a question the request did not ask.", nameof(answers));
+            if (!answered.Add(item.Question))
+                throw new ArgumentException("A question is answered twice.", nameof(answers));
+            if (string.IsNullOrWhiteSpace(item.Answer))
+                throw new ArgumentException("An answer is empty or only blank space.", nameof(answers));
+            if (HasLoneSurrogate(item.Answer))
+                throw new ArgumentException("An answer has a UTF-16 surrogate with no partner.", nameof(answers));
+            length += item.Answer.Length;
+        }
+        if (answered.Count != asked.Count)
+            throw new ArgumentException("Every question needs an answer.", nameof(answers));
+        if (length > AskUserQuestion.MaxAnswersLength)
+            throw new ArgumentException("The answers together have more than " + AskUserQuestion.MaxAnswersLength + " characters.", nameof(answers));
+    }
+
+    /// <summary>A high surrogate with no low one after it, or a low one with no high one before it: text that cannot be written as UTF-8.</summary>
+    private static bool HasLoneSurrogate(string text)
+    {
+        for (var i = 0; i < text.Length; i++)
+        {
+            if (char.IsHighSurrogate(text[i]))
+            {
+                if (i + 1 < text.Length && char.IsLowSurrogate(text[i + 1])) i++;
+                else return true;
+            }
+            else if (char.IsLowSurrogate(text[i]))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void Answer(PendingPermission request, PermissionDecision decision, string? message, IReadOnlyList<QuestionAnswer> answers)
+    {
         var index = IndexOfPermission(request.RequestId);
         if (index < 0) return;
         var queued = PendingPermissions[index];
@@ -1518,7 +1603,7 @@ public sealed class ChatConversation : ChatObservableObject
         if (_currentPlan != null && ReferenceEquals(_currentPlan.Request, queued))
             _currentPlan.Outcome = decision == PermissionDecision.Deny ? PlanOutcome.Rejected : PlanOutcome.Approved;
         PendingPermissions.RemoveAt(index);
-        PermissionAnswered?.Invoke(this, new PermissionAnsweredEventArgs(queued, decision, message));
+        PermissionAnswered?.Invoke(this, new PermissionAnsweredEventArgs(queued, decision, message, answers));
     }
 
     /// <summary>

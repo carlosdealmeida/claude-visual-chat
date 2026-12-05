@@ -81,7 +81,8 @@ public class ChatViewTests
         var (view, window) = Open(conversation);
 
         // Recordings without a tool call (commands, effort) only have to open without logging errors.
-        var first = conversation.Items.OfType<ToolCallItem>().FirstOrDefault();
+        // The question's row has no summary yet: its card and its row come with the question card tasks of this round.
+        var first = conversation.Items.OfType<ToolCallItem>().FirstOrDefault(t => t.Name != "AskUserQuestion");
         if (first != null)
         {
             Assert.NotEqual("", first.Summary);

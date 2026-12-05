@@ -397,9 +397,30 @@ public class StdinMessagesTests
 
         Assert.Equal(new AnswerPermission("req-7", PermissionDecision.Deny, "not this file"), command);
         // the command names the request and the decision; the input stays with whoever read the request from the claude
-        Assert.Equal(new[] { "RequestId", "Decision", "Message" },
+        Assert.Equal(new[] { "RequestId", "Decision", "Message", "Answers" },
             typeof(AnswerPermission).GetProperties().Where(p => p.Name != "EqualityContract").Select(p => p.Name).ToArray());
         Assert.Equal(new AnswerPermission("req-7", PermissionDecision.AllowAlways, null), Answer(PermissionDecision.AllowAlways).ToCommand());
+        // the three-parameter event has no answers; the four-parameter one hands its answers to the command
+        Assert.Empty(Answer(PermissionDecision.Deny, "not this file").ToCommand().Answers);
+        var answers = new[] { new QuestionAnswer("Which one?", "B") };
+        var request = new PendingPermission("req-q", "AskUserQuestion", "AskUserQuestion", null, "toolu_q", "", J(QuestionInput), null);
+        var asked = new PermissionAnsweredEventArgs(request, PermissionDecision.Allow, null, answers);
+        Assert.Equal(answers, asked.Answers);
+        Assert.Equal(answers, asked.ToCommand().Answers);
+    }
+
+    private const string QuestionInput =
+        "{\"questions\":[{\"question\":\"Which one?\",\"header\":\"Pick\",\"options\":[{\"label\":\"A\",\"description\":\"first\"},{\"label\":\"B\",\"description\":\"second\"}],\"multiSelect\":false}]}";
+
+    [Fact]
+    public void A_question_answer_writes_the_answers_after_the_input()
+    {
+        var request = new PendingPermission("req-q", "AskUserQuestion", "AskUserQuestion", null, "toolu_q", "", J(QuestionInput), null);
+        var e = new PermissionAnsweredEventArgs(request, PermissionDecision.Allow, null, new[] { new QuestionAnswer("Which one?", "B") });
+
+        Assert.Equal(
+            "{\"type\":\"control_response\",\"response\":{\"subtype\":\"success\",\"request_id\":\"req-q\",\"response\":{\"behavior\":\"allow\",\"updatedInput\":{\"questions\":[{\"question\":\"Which one?\",\"header\":\"Pick\",\"options\":[{\"label\":\"A\",\"description\":\"first\"},{\"label\":\"B\",\"description\":\"second\"}],\"multiSelect\":false}],\"answers\":{\"Which one?\":\"B\"}}}}}",
+            StdinMessages.PermissionResponse(e));
     }
 
     [Fact]

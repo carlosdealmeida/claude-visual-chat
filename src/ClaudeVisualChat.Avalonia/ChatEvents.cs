@@ -7,10 +7,17 @@ namespace ClaudeVisualChat;
 public sealed class PermissionAnsweredEventArgs : EventArgs
 {
     public PermissionAnsweredEventArgs(PendingPermission request, PermissionDecision decision, string? message)
+        : this(request, decision, message, Array.Empty<QuestionAnswer>())
+    {
+    }
+
+    public PermissionAnsweredEventArgs(PendingPermission request, PermissionDecision decision, string? message,
+        IReadOnlyList<QuestionAnswer> answers)
     {
         Request = request ?? throw new ArgumentNullException(nameof(request));
         Decision = decision;
         Message = message;
+        Answers = answers ?? Array.Empty<QuestionAnswer>();
     }
 
     public PendingPermission Request { get; }
@@ -20,12 +27,15 @@ public sealed class PermissionAnsweredEventArgs : EventArgs
     /// <summary>What to tell Claude on a <see cref="PermissionDecision.Deny"/>.</summary>
     public string? Message { get; }
 
+    /// <summary>The answers to the questions of an <c>AskUserQuestion</c> request, in the order given; empty for any other answer.</summary>
+    public IReadOnlyList<QuestionAnswer> Answers { get; }
+
     /// <summary>
     /// The answer as a command of the protocol library, for a host that talks to the claude through a
-    /// <see cref="ClaudeSession"/> or a transport of its own. It names the request, the decision and the message; the
-    /// tool's input is not in it: whoever writes the claude's stdin takes it from the request it read itself.
+    /// <see cref="ClaudeSession"/> or a transport of its own. It names the request, the decision, the message and the
+    /// answers; the tool's input is not in it: whoever writes the claude's stdin takes it from the request it read itself.
     /// </summary>
-    public AnswerPermission ToCommand() => new AnswerPermission(Request.RequestId, Decision, Message);
+    public AnswerPermission ToCommand() => new AnswerPermission(Request.RequestId, Decision, Message) { Answers = Answers };
 }
 
 /// <summary>

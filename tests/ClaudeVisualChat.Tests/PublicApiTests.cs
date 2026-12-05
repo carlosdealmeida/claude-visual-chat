@@ -1380,4 +1380,21 @@ public class PublicApiTests
             Assert.Contains(text!.SetMethod!.ReturnParameter.GetRequiredCustomModifiers(), m => m.Name == "IsExternalInit");
         }
     }
+
+    [Fact]
+    public void The_question_api_exists()
+    {
+        var pending = typeof(PendingPermission).GetProperty("Questions");
+        Assert.Equal(typeof(IReadOnlyList<AskedQuestion>), pending?.PropertyType);
+        Assert.Null(pending!.SetMethod);
+
+        var answered = typeof(PermissionAnsweredEventArgs);
+        Assert.Equal(typeof(IReadOnlyList<QuestionAnswer>), answered.GetProperty("Answers")?.PropertyType);
+        Assert.NotNull(answered.GetConstructor(new[] { typeof(PendingPermission), typeof(PermissionDecision), typeof(string) }));
+        Assert.NotNull(answered.GetConstructor(new[] { typeof(PendingPermission), typeof(PermissionDecision), typeof(string), typeof(IReadOnlyList<QuestionAnswer>) }));
+        Assert.Equal(typeof(AnswerPermission), answered.GetMethod("ToCommand")?.ReturnType);
+
+        var answer = typeof(ChatConversation).GetMethod("AnswerQuestions", new[] { typeof(PendingPermission), typeof(IReadOnlyList<QuestionAnswer>) });
+        Assert.Equal(typeof(void), answer?.ReturnType);
+    }
 }

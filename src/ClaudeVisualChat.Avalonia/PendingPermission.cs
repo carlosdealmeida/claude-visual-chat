@@ -1,7 +1,9 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using ClaudeCliProtocol;
 
 namespace ClaudeVisualChat;
 
@@ -20,6 +22,11 @@ public sealed class PendingPermission
         Summary = summary ?? "";
         Input = input;
         Suggestions = suggestions;
+        if (ToolName == AskUserQuestion.ToolName)
+        {
+            Questions = AskUserQuestion.ReadQuestions(input);
+            InputHasAnswers = input.ValueKind == JsonValueKind.Object && input.TryGetProperty("answers", out _);
+        }
     }
 
     public string RequestId { get; }
@@ -35,6 +42,19 @@ public sealed class PendingPermission
     public string Summary { get; }
 
     public JsonElement Input { get; }
+
+    /// <summary>
+    /// The questions of an <c>AskUserQuestion</c> request, read once when the request comes; null for any other tool, and
+    /// when the input has no readable <c>questions</c> (the protocol library reads them strictly: one item that cannot be
+    /// read makes them all unreadable). Answer them with <see cref="ChatConversation.AnswerQuestions"/>.
+    /// </summary>
+    public IReadOnlyList<AskedQuestion>? Questions { get; }
+
+    /// <summary>
+    /// An <c>AskUserQuestion</c> input that already has <c>answers</c>: the claude does not let them change, so it cannot be
+    /// answered (<see cref="ChatConversation.AnswerQuestions"/> refuses it), only declined.
+    /// </summary>
+    internal bool InputHasAnswers { get; }
 
     /// <summary>The claude's <c>permission_suggestions</c>, sent back on "allow always".</summary>
     public JsonElement? Suggestions { get; }
