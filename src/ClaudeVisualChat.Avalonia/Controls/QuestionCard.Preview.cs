@@ -111,17 +111,24 @@ internal sealed partial class QuestionCard
     /// once it stops): a row that comes under a mouse at rest, as the next question's do after an advance, does not take the preview.
     /// Only the keyboard is remembered for where it comes back (<see cref="KeyboardRow"/>): the mouse moves the preview and nothing else.
     /// A click or a tap highlights its row. In the touch layout only the tap and the keyboard do: the pointer is a finger, which
-    /// rests on a row, or comes down on it (and so gives it the keyboard), to scroll the list.
+    /// rests on a row, or comes down on it (and so gives it the keyboard), to scroll the list; there the tap, not the finger coming
+    /// down, is also what the keyboard comes back to.
     /// </summary>
     private void WatchHighlight(ToggleButton row)
     {
         row.GotFocus += (_, e) =>
         {
+            if (IsTouch && e.NavigationMethod == NavigationMethod.Pointer) return; // the tap, if it comes, is the click
             var index = RowOf(row);
             if (index >= 0) _keyboardRow = index;
-            if (!(IsTouch && e.NavigationMethod == NavigationMethod.Pointer)) Highlight(index);
+            Highlight(index);
         };
-        row.Click += (_, _) => Highlight(RowOf(row));
+        row.Click += (_, _) =>
+        {
+            var index = RowOf(row);
+            if (IsTouch && index >= 0) _keyboardRow = index;
+            Highlight(index);
+        };
         row.PointerMoved += (_, _) => StartHover(row);
         row.PointerExited += (_, _) =>
         {

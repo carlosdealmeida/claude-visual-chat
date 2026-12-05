@@ -335,6 +335,29 @@ public class QuestionCardTouchTests
         ui.Window.Close();
     }
 
+    [AvaloniaFact]
+    public void On_a_phone_the_keyboard_comes_back_to_the_tapped_option_not_to_one_a_finger_scrolled_from()
+    {
+        var clock = new ManualClock();
+        var c = new ChatConversation();
+        c.Apply(Asked("q1"));
+        var ui = Open(c, clock);
+        UiHelpers.Click(ui.Window, ui.Option("SQLite"));                                 // tapped
+        Assert.Equal("SQLite", ui.Caption.Text);
+
+        ui.Option("PostgreSQL").Focus(NavigationMethod.Pointer);                         // a finger came down there to scroll, and lifted with no tap
+        UiHelpers.Pump();
+
+        ui.View.IsReadOnly = true;                                                       // the view gives the keyboard back when it comes back
+        UiHelpers.Pump();
+        ui.View.IsReadOnly = false;
+        UiHelpers.Pump();
+        Assert.Equal("SQLite", ui.Caption.Text);
+        Assert.Same(ui.Option("SQLite"), UiHelpers.Focused(ui.Window));
+        Assert.Empty(ui.Answers);
+        ui.Window.Close();
+    }
+
     // ---- "Other"'s field and the on-screen keyboard ----
 
     [AvaloniaFact]
