@@ -131,6 +131,7 @@ public class QuestionCardTouchTests
         /// <summary>The mouse over the middle of <paramref name="control"/>, without a click.</summary>
         public void Hover(Control control)
         {
+            UiHelpers.DrawFrames(); // what the mouse finds is in the last frame drawn: one after everything before the call
             Window.MouseMove(BoundsIn(control).Center, RawInputModifiers.None);
             UiHelpers.Pump();
         }

@@ -153,6 +153,9 @@ public class QuestionPreviewTests
         public void Hover(Control control)
         {
             var bounds = BoundsIn(control);
+            var under = UiHelpers.HitTest(Window, bounds.Center); // a frame drawn after the card came back: what the mouse finds is on screen now
+            Assert.True(under is Visual v && (v == control || v.GetVisualAncestors().Contains(control)),
+                $"the mouse would land on {under?.GetType().Name ?? "nothing"}, not on the row");
             Window.MouseMove(bounds.Center, RawInputModifiers.None);
             UiHelpers.Pump();
         }
