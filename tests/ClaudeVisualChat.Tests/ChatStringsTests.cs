@@ -165,6 +165,8 @@ public class ChatStringsTests
         Assert.Equal("Pensando", Pt.Thinking);
         Assert.Equal("Recusado", Pt.ToolRejected);
         Assert.Equal("Rejected", En.ToolRejected);
+        Assert.Equal("Parado", Pt.ToolStopped);
+        Assert.Equal("Stopped", En.ToolStopped);
     }
 
     [Fact]

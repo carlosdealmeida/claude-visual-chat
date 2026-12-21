@@ -410,6 +410,32 @@ public class ChatViewTests
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
+    public void A_stopped_tool_has_the_stopped_class_and_says_Stopped(bool touch)
+    {
+        var stopped = new ToolCallItem
+        {
+            Name = "Read", Summary = "a.txt", Status = ToolStatus.Stopped,
+            ResultText = "[Tool call skipped: the turn paused before this call ran. Nothing refused it and it had no effects; re-run it if still needed.]",
+        };
+        var c = new ChatConversation();
+        c.Items.Add(stopped);
+        var view = OpenIn(c, touch);
+
+        var row = ViewOf(view, stopped);
+        // the timeline's row carries the state on the desktop, the header's own dot in the touch layout
+        var dot = VisibleDot(view, stopped);
+        var carrier = touch ? (StyledElement)dot : row.GetVisualDescendants().OfType<ChatTimelineRow>().First();
+        Assert.Contains("stopped", carrier.Classes);
+        Assert.DoesNotContain("failed", carrier.Classes);
+        Assert.DoesNotContain("rejected", carrier.Classes);
+        var texts = UiHelpers.Texts(row);
+        Assert.Contains(view.Strings.ToolStopped, texts);
+        Assert.DoesNotContain(texts, t => t.Contains("[Tool call skipped"));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
     public void A_rejected_tool_has_a_red_dot_and_no_rejected_label(bool touch)
     {
         var rejected = new ToolCallItem

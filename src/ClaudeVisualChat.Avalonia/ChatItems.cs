@@ -308,6 +308,8 @@ public enum ToolStatus
     Succeeded,
     Failed,
     Rejected,
+    /// <summary>The call never ran: the turn stopped before it (a question was open, or the user interrupted).</summary>
+    Stopped,
 }
 
 /// <summary>A tool call, its result and, for a subagent, the items it produced (<see cref="Children"/>).</summary>

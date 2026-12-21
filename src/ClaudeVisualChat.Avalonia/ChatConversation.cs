@@ -2278,6 +2278,9 @@ public sealed class ChatConversation : ChatObservableObject
         // A deny with a message comes back as an error ("Error: <message>"); only the meta tells it never ran.
         if (result.NonExecutionKind == "permission-rule" || result.NonExecutionKind == "user-rejected")
             return ToolStatus.Rejected;
+        // a call the claude skipped because the turn stopped (a question was open) or the user interrupted: not a failure
+        if (result.NonExecutionKind == "cancelled" || result.NonExecutionKind == "interrupted")
+            return ToolStatus.Stopped;
         return result.IsError ? ToolStatus.Failed : ToolStatus.Succeeded;
     }
 
@@ -2735,6 +2738,7 @@ public sealed class ChatConversation : ChatObservableObject
         switch (ResultStatus(e, result))
         {
             case ToolStatus.Rejected:
+            case ToolStatus.Stopped:
                 agent.Status = AgentStatus.Stopped;
                 break;
             case ToolStatus.Failed:

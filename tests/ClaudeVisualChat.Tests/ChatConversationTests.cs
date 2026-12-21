@@ -18,6 +18,44 @@ public class ChatConversationTests
     private const string FinalEditText =
         "Done. Updated line 3 of notes.md to 'line 3 (edited)' and created todo.md with two bullet items.";
 
+    [Fact]
+    public void A_call_skipped_after_a_question_is_stopped_and_its_rerun_succeeds()
+    {
+        var c = Play("question-sibling-after");
+        AssertSkippedCallStopped(c);
+    }
+
+    [Fact]
+    public void A_call_skipped_after_a_question_is_stopped_when_the_session_is_read_again()
+    {
+        var c = Load("question-sibling-after");
+        AssertSkippedCallStopped(c);
+    }
+
+    private static void AssertSkippedCallStopped(ChatConversation c)
+    {
+        var tools = All(c.Items).OfType<ToolCallItem>().ToList();
+        Assert.Equal(ToolStatus.Stopped, tools.Single(t => t.ToolUseId == "toolu_018KsVEX73Fa75uZYHtgSKj3").Status);
+        Assert.Equal(ToolStatus.Succeeded, tools.Single(t => t.ToolUseId == "toolu_013ta2ki4tqzNsLpY3JUNM4T").Status);
+    }
+
+    [Fact]
+    public void Interrupted_is_stopped_too()
+    {
+        var c = new ChatConversation();
+        foreach (var id in new[] { "t1", "t2", "t3", "t4" })
+            c.Apply(new AssistantBlock("m1", null, new ToolUseBlock(id, "Write", J("{\"file_path\":\"a\",\"content\":\"x\"}"))));
+        c.Apply(new UserBlock(null, new ToolResultBlock("t1", "stopped", true) { NonExecutionKind = "interrupted" }, null, false, false));
+        c.Apply(new UserBlock(null, new ToolResultBlock("t2", "no", true) { NonExecutionKind = "user-rejected" }, null, false, false));
+        c.Apply(new UserBlock(null, new ToolResultBlock("t3", "boom", true), null, false, false));
+        c.Apply(new UserBlock(null, new ToolResultBlock("t4", "skipped", true) { NonExecutionKind = "cancelled" }, null, false, false));
+        var tools = c.Items.OfType<ToolCallItem>().ToList();
+        Assert.Equal(ToolStatus.Stopped, tools[0].Status);
+        Assert.Equal(ToolStatus.Rejected, tools[1].Status);
+        Assert.Equal(ToolStatus.Failed, tools[2].Status);
+        Assert.Equal(ToolStatus.Stopped, tools[3].Status);
+    }
+
     // ---- helpers ----
 
     private static JsonElement J(string json)

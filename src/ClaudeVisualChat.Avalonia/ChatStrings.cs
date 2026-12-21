@@ -78,6 +78,7 @@ public sealed record ChatStrings
         TurnFailed = "A resposta terminou com erro",
         Footer = "{0} · {1} entrada · {2} saída · US$ {3}",
         ToolRejected = "Recusado",
+        ToolStopped = "Parado",
         InputPlaceholder = "Peça ao Claude para editar…",
         InputPlaceholderBusy = "Pôr outra mensagem na fila…",
         InputPlaceholderTouch = "Digite / para ver os comandos",
@@ -766,6 +767,9 @@ public sealed record ChatStrings
 
     /// <summary>Not used since 0.6.0: a tool call the user said no to shows a red dot, not a word.</summary>
     public string ToolRejected { get; init; } = "Rejected";
+
+    /// <summary>The line of a tool call that never ran because the turn stopped before it (after a question, or an interruption).</summary>
+    public string ToolStopped { get; init; } = "Stopped";
 
     /// <summary>The empty reply box.</summary>
     public string InputPlaceholder { get; init; } = "Ask Claude to edit…";

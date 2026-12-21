@@ -568,6 +568,7 @@ internal partial class ToolCallView : UserControl
         dot.Classes.Set("succeeded", status == ToolStatus.Succeeded);
         dot.Classes.Set("failed", status == ToolStatus.Failed);
         dot.Classes.Set("rejected", status == ToolStatus.Rejected);
+        dot.Classes.Set("stopped", status == ToolStatus.Stopped);
     }
 
     /// <summary>
@@ -637,6 +638,7 @@ internal partial class ToolCallView : UserControl
             var name = item.Name;
             var failed = item.Status == ToolStatus.Failed;
             var refused = item.Status == ToolStatus.Rejected;
+            var stopped = item.Status == ToolStatus.Stopped;
             var hasDiff = item.Diff != null && item.Diff.Count > 0;
             var hasTodos = !hasDiff && item.Todos != null && item.Todos.Count > 0;
 
@@ -661,6 +663,8 @@ internal partial class ToolCallView : UserControl
                 else subtitle = strings.ChromeLine(chrome!);
             }
             var opensOutput = CountsOutput(name) && subtitle != null && !string.IsNullOrEmpty(result);
+            // a call that never ran (the turn stopped before it): one quiet word, not the claude's bracketed sentence
+            if (stopped) Body.Children.Add(Line(strings.ToolStopped, "ClaudeChatSecondary"));
             if (subtitle != null)
                 Body.Children.Add(opensOutput ? OutputLine(item, subtitle, strings) : Line(subtitle, "ClaudeChatSecondary"));
             // an artifact that worked reads how, with its link; any other result of it (an error, two links, an unknown start) is the generic OUT row
@@ -688,7 +692,7 @@ internal partial class ToolCallView : UserControl
             // prompt, whatever came back
             // a skill's row has no body at all: neither its arguments nor what it answered
             // an artifact's line and a notebook's box say it all, with no IN or OUT
-            var showOutput = name != PlanTool && name != SkillTool && !IsAgentTool(name) && !chromeDone && artifact == null && name != NotebookTool
+            var showOutput = !stopped && name != PlanTool && name != SkillTool && !IsAgentTool(name) && !chromeDone && artifact == null && name != NotebookTool
                 && (failed || (refused && !reasonLine) || (!hasDiff && !hasTodos && !quiet && !reasonLine));
             var output = showOutput && !string.IsNullOrEmpty(result);
 
