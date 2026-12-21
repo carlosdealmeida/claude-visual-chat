@@ -18,7 +18,7 @@ namespace ClaudeVisualChat.Controls;
 /// The card of a question (an <c>AskUserQuestion</c> request), in the permission card's frame (<see cref="PermissionPrompt"/>), as the
 /// extension draws it: a tab for each question (its header), the question on view with its options (a radio button each for a
 /// single choice, a check box each for a multiple one) and "Other" last, whose field takes an answer in the user's words; then
-/// "1 Submit answers" and "Esc to cancel". The bar of tabs also has "+N waiting", the fold button and a × that declines. What the
+/// "Submit answers" and "Esc to cancel"; the options take the keys 1 to 9. The bar of tabs also has "+N waiting", the fold button and a × that declines. What the
 /// user chose lives in a <see cref="QuestionDraft"/>, one for each request: a request whose questions cannot be read, or that came
 /// with its answers, has none, says "No questions provided" and can only be declined. The frame keeps what it does for any request
 /// (the fold, the pause before an answer counts, the clock and its timer, the wait for the typing in the reply box, the count of the
@@ -133,6 +133,7 @@ internal sealed partial class QuestionCard : UserControl
         _question.Classes.Add("ClaudeChatQuestionText");
         _empty.Classes.Add("ClaudeChatQuestionEmpty");
         _options.Classes.Add("ClaudeChatQuestionOptions");
+        _options.Classes.Add("keysHidden"); // the keys show once the keyboard is on an option (QuestionCard.Keys.cs)
         var block = new StackPanel { Children = { _empty, _question, _options } };
         block.Classes.Add("ClaudeChatQuestionBlock");
         _area.Content = block;
@@ -169,12 +170,9 @@ internal sealed partial class QuestionCard : UserControl
         };
         WatchFieldInView();
 
-        // "1 Submit answers" and the hint under it
-        var number = new TextBlock { Text = "1" };
-        number.Classes.Add("ClaudeChatOptionNumber");
+        // "Submit answers" and the hint under it: the digits are the options', so the button has no number
         _submitText.Classes.Add("ClaudeChatOptionText");
-        Grid.SetColumn(_submitText, 1);
-        _submit.Content = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), Children = { number, _submitText } };
+        _submit.Content = _submitText;
         _submit.Classes.Add("ClaudeChatButton");
         _submit.Classes.Add("ClaudeChatOption");
         _submit.Classes.Add("primary");
@@ -463,6 +461,7 @@ internal sealed partial class QuestionCard : UserControl
         _options.Children.Add(_field);
         UpdateChoices();
         UpdatePreview(); // on its first option
+        PostKeyMarks(); // the rows are new: the keyboard may have gone with the old ones
     }
 
     /// <summary>A row of the question: a radio button for a single choice, a check box for a multiple one; null is "Other".</summary>
@@ -470,7 +469,17 @@ internal sealed partial class QuestionCard : UserControl
     {
         var text = new TextBlock { Text = label ?? Strings.QuestionOther };
         text.Classes.Add("ClaudeChatQuestionLabel");
-        var content = new StackPanel { Children = { text } };
+        Control line = text;
+        var number = _rows.Count + 1; // the key of the option: its place, and "Other"'s is the one after the last option
+        if (number <= MaxKey)
+        {
+            // the label and its key on one line, the key at the right (the label first, so a reader meets it first)
+            var key = new TextBlock { Text = number.ToString(System.Globalization.CultureInfo.InvariantCulture) };
+            key.Classes.Add("ClaudeChatQuestionKey");
+            Grid.SetColumn(key, 1);
+            line = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { text, key } };
+        }
+        var content = new StackPanel { Children = { line } };
         if (!string.IsNullOrEmpty(description))
         {
             var note = new TextBlock { Text = description };
@@ -481,6 +490,7 @@ internal sealed partial class QuestionCard : UserControl
         row.Content = content;
         row.Classes.Add("ClaudeChatQuestionOption");
         AutomationProperties.SetName(row, text.Text);
+        if (number <= MaxKey) AutomationProperties.SetAcceleratorKey(row, number.ToString(System.Globalization.CultureInfo.InvariantCulture));
         row.PropertyChanged += (_, e) =>
         {
             if (e.Property == ToggleButton.IsCheckedProperty) OnRowChecked(question, label, e.GetNewValue<bool?>() == true);

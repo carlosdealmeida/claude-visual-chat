@@ -796,6 +796,10 @@
     <Setter Property="VerticalAlignment" Value="Center" />
     <Setter Property="Margin" Value="0,0,10,0" />
   </Style>
+  <!-- no keys to show a finger -->
+  <Style Selector="controls|PermissionPrompt:touch TextBlock.ClaudeChatQuestionKey">
+    <Setter Property="IsVisible" Value="False" />
+  </Style>
   <!-- "Other"'s field: the field above (48 px, 10 px corners), with room over and under its lines as it grows to 120 px -->
   <Style Selector="controls|PermissionPrompt:touch TextBox.ClaudeChatQuestionField">
     <Setter Property="Padding" Value="14,12" />

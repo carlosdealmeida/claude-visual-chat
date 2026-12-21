@@ -12,12 +12,17 @@ namespace ClaudeVisualChat.Controls;
 /// <summary>
 /// The question card's keyboard, as the measurement's item 7 has it with the spec's decisions: ↑/↓ go round the options and "Other",
 /// ←/→ change the question without going round, Space and Enter choose, Enter on the chosen option of a single choice moves on (and
-/// on the last question sends), "1" sends; in "Other"'s field Enter and Ctrl/Cmd+Enter move on and Shift+Enter breaks the line. Esc is
-/// the frame's, as for any request. Enter, "1" and the send wait for the frame's pause; a send from the keyboard also waits for the
-/// typing (<see cref="TypingGuardHolds"/>), and a click never does. A folded card takes no key: they go on to the page.
+/// on the last question sends), the keys 1 to 9 (the number row, the numeric keypad, or the physical key of the number row on a layout
+/// where it types something else) choose the option of that number as a click does, and send nothing; in "Other"'s field Enter and
+/// Ctrl/Cmd+Enter move on and Shift+Enter breaks the line. Esc is the frame's, as for any request. Enter, the digits and the send wait
+/// for the frame's pause; a send from the keyboard also waits for the typing (<see cref="TypingGuardHolds"/>), and a click never does.
+/// A folded card takes no key: they go on to the page.
 /// </summary>
 internal sealed partial class QuestionCard
 {
+    /// <summary>The last key that chooses an option: the tenth option and the ones after it have none.</summary>
+    private const int MaxKey = 9;
+
     /// <summary>The row or "Submit answers" that Space went down on: it acts when Space comes up there, as a button's Space does.</summary>
     private Control? _spaceOn;
 
@@ -101,6 +106,7 @@ internal sealed partial class QuestionCard
         // next question, the button's would send with no guard), and before the field, which takes Enter for a line break
         AddHandler(KeyDownEvent, OnKeyDownFirst, RoutingStrategies.Tunnel);
         AddHandler(KeyUpEvent, OnKeyUpFirst, RoutingStrategies.Tunnel);
+        WatchKeyMarks();
     }
 
     private void OnKeyDownFirst(object? sender, KeyEventArgs e)
@@ -139,11 +145,69 @@ internal sealed partial class QuestionCard
                 e.Handled = true;
                 ChangeQuestion(e.Key == Key.Right ? 1 : -1);
                 break;
-            case Key.D1 or Key.NumPad1:
+            case var _ when DigitOf(e) is > 0 and var digit:
                 e.Handled = true; // a handled key types no character
-                KeyboardSubmit();
+                if (shown) ChooseByKey(digit);
                 break;
         }
+    }
+
+    /// <summary>
+    /// The number a key stands for, 1 to 9; 0 for any other key. The digits of the number row and of the numeric keypad by their key; a
+    /// key that is no digit (the "&amp;" of the number row's first key on an AZERTY layout) by its physical place in that row.
+    /// </summary>
+    private static int DigitOf(KeyEventArgs e)
+    {
+        if (e.Key >= Key.D0 && e.Key <= Key.D9) return e.Key - Key.D0;
+        if (e.Key >= Key.NumPad0 && e.Key <= Key.NumPad9) return e.Key - Key.NumPad0;
+        if (e.PhysicalKey >= PhysicalKey.Digit1 && e.PhysicalKey <= PhysicalKey.Digit9) return e.PhysicalKey - PhysicalKey.Digit0;
+        return 0;
+    }
+
+    /// <summary>
+    /// A digit, after the pause: the option of that number is chosen as a click chooses it, and the keyboard goes there. On a single
+    /// choice of a question that is not the last the card moves on <see cref="AdvanceTime"/> later, as after a click. A number with no
+    /// option does nothing.
+    /// </summary>
+    private void ChooseByKey(int number)
+    {
+        if (!_armed || _draft is not { } draft || _shown < 0 || number > _rows.Count) return;
+        var (row, label) = _rows[number - 1];
+        row.Focus(NavigationMethod.Tab);
+        Choose(_shown, label);
+        if (label != null && !draft.Questions[_shown].MultiSelect && draft.Chosen(_shown).Contains(label) && !draft.IsLast)
+            StartAdvance(_shown);
+    }
+
+    private bool _keyMarksPosted;
+
+    /// <summary>
+    /// The marks of the keys show while the keyboard is on an option and hide in "Other" and in its field, where a digit is text or
+    /// not a key (the "Other" row has its own key, but the field it opens takes the digits as text), and while the card has no
+    /// keyboard. The keyboard leaving is told after it has gone to its next place, so a move from one option to the next never blinks.
+    /// </summary>
+    private void WatchKeyMarks()
+    {
+        AddHandler(GotFocusEvent, (_, e) => ShowKeyMarks(e.Source as Visual), RoutingStrategies.Bubble);
+        AddHandler(LostFocusEvent, (_, _) => PostKeyMarks(), RoutingStrategies.Bubble);
+    }
+
+    private void PostKeyMarks()
+    {
+        if (_keyMarksPosted) return;
+        _keyMarksPosted = true;
+        Dispatcher.UIThread.Post(() =>
+        {
+            _keyMarksPosted = false;
+            ShowKeyMarks(TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() as Visual);
+        }, DispatcherPriority.Input);
+    }
+
+    private void ShowKeyMarks(Visual? focused)
+    {
+        var inCard = focused != null && (ReferenceEquals(focused, this) || this.IsVisualAncestorOf(focused));
+        var hide = !inCard || ReferenceEquals(focused, _otherRow) || ReferenceEquals(focused, _field) || _field.IsKeyboardFocusWithin;
+        _options.Classes.Set("keysHidden", hide);
     }
 
     private void OnKeyUpFirst(object? sender, KeyEventArgs e)
@@ -222,7 +286,7 @@ internal sealed partial class QuestionCard
     }
 
     /// <summary>
-    /// A send from the keyboard: "1", Enter or Space on "Submit answers", Enter on the chosen option of the last question. It waits for
+    /// A send from the keyboard: Enter or Space on "Submit answers", Enter on the chosen option of the last question. It waits for
     /// the pause and for every answer (the screen reader hears that one is needed), and is held while the user types
     /// (<see cref="TypingGuardHolds"/>): the hint and the screen reader then say to pause typing.
     /// </summary>

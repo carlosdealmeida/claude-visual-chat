@@ -7,6 +7,7 @@ using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -363,10 +364,29 @@ public class QuestionCardKeysTests
         ui.Window.Close();
     }
 
-    // ---- "1" ----
+    // ---- the digits ----
+
+    /// <summary>A single choice of nine options (and "Other" after them).</summary>
+    private const string NineOptions =
+        "{\"questions\":[{\"question\":\"Which one of nine?\",\"header\":\"Nine\",\"options\":[" +
+        "{\"label\":\"O1\"},{\"label\":\"O2\"},{\"label\":\"O3\"},{\"label\":\"O4\"},{\"label\":\"O5\"},{\"label\":\"O6\"},{\"label\":\"O7\"}," +
+        "{\"label\":\"O8\"},{\"label\":\"O9\"}],\"multiSelect\":false}]}";
+
+    /// <summary>The marks of the keys the card shows beside the options, as they read.</summary>
+    private static List<TextBlock> KeyMarks(Opened ui) => ui.Prompt.GetVisualDescendants().OfType<TextBlock>()
+        .Where(t => t.Classes.Contains("ClaudeChatQuestionKey")).ToList();
+
+    /// <summary>The key of the number row that types "&amp;" on an AZERTY layout: no digit for its key, the first place for its physical key.</summary>
+    private static void PressAzertyOne(Opened ui, RawInputModifiers modifiers = RawInputModifiers.None)
+    {
+        ui.Window.KeyPress(Key.None, modifiers, PhysicalKey.Digit1, "&");
+        UiHelpers.Pump();
+        ui.Window.KeyRelease(Key.None, modifiers, PhysicalKey.Digit1, "&");
+        UiHelpers.Pump();
+    }
 
     [AvaloniaFact]
-    public void One_submits_outside_the_field_and_is_text_inside_it()
+    public void Digits_choose_the_options_in_order_and_other_takes_the_next()
     {
         var clock = new ManualClock();
         var c = new ChatConversation();
@@ -376,10 +396,200 @@ public class QuestionCardKeysTests
         var unhandled = UiHelpers.UnhandledKeys(ui.Window);
         PastThePause(ui, clock);
 
-        ui.Press(Key.D1);                                                              // nothing chosen yet: nothing goes, and it says why
+        ui.Press(Key.D2);
+        Assert.Equal(new[] { "SQLite" }, ui.Draft.Chosen(0));
+        Assert.Same(ui.Option("SQLite"), ui.Focused);                                  // the keyboard goes where the key chose
+        ui.Press(Key.D1);
+        Assert.Equal(new[] { "PostgreSQL" }, ui.Draft.Chosen(0));
+        Assert.Same(ui.Option("PostgreSQL"), ui.Focused);
+        ui.Press(Key.D3);                                                              // the option after the last is "Other"
+        Assert.True(ui.Draft.OtherChosen(0));
+        Assert.Same(ui.Field, ui.Focused);                                             // and its field takes the keyboard
+        Assert.Empty(ui.Answers);                                                      // no digit sends
+        Assert.Empty(unhandled);                                                       // each was taken: none types a character
+        ui.Window.Close();
+    }
+
+    [AvaloniaFact]
+    public void A_digit_on_a_single_choice_that_is_not_the_last_moves_on()
+    {
+        var clock = new ManualClock();
+        var c = new ChatConversation();
+        var ui = Open(c, clock);
+        c.Apply(Asked("q1", TwoSingle));
+        UiHelpers.Pump();
+        PastThePause(ui, clock);
+
+        ui.Press(Key.D1);
+        Assert.Equal(new[] { "PostgreSQL" }, ui.Draft.Chosen(0));
+        Assert.True(ui.Card.NeedsTicks);                                               // as a click does: on to the next question
+        Assert.Equal(0, ui.Tab);
+        clock.Advance((int)QuestionCard.AdvanceTime.TotalMilliseconds);
+        ui.Prompt.Tick();
+        UiHelpers.Pump();
+        Assert.Equal(1, ui.Tab);
+        Assert.Contains(LanguageQuestion, ui.Texts);
         Assert.Empty(ui.Answers);
-        Assert.Contains("Answer needed before you continue", ui.Heard);
-        Assert.Empty(unhandled);                                                       // taken: it types nothing
+        ui.Window.Close();
+    }
+
+    [AvaloniaFact]
+    public void A_digit_unchecks_a_checked_box()
+    {
+        var clock = new ManualClock();
+        var c = new ChatConversation();
+        var ui = Open(c, clock);
+        c.Apply(Asked("q1"));
+        UiHelpers.Pump();
+        PastThePause(ui, clock);
+        ui.Press(Key.Right);                                                           // the multiple choice
+
+        ui.Press(Key.D2);
+        Assert.Equal(new[] { "Lint" }, ui.Draft.Chosen(1));
+        Assert.True(ui.Option("Lint").IsChecked);
+        ui.Press(Key.D2);
+        Assert.Empty(ui.Draft.Chosen(1));
+        Assert.False(ui.Option("Lint").IsChecked);
+        Assert.False(ui.Card.NeedsTicks);                                              // a check box never moves on by itself
+        Assert.Empty(ui.Answers);
+        ui.Window.Close();
+    }
+
+    [AvaloniaFact]
+    public void The_physical_key_chooses_on_azerty()
+    {
+        var clock = new ManualClock();
+        var c = new ChatConversation();
+        var ui = Open(c, clock);
+        c.Apply(Asked("q1", OneQuestion));
+        UiHelpers.Pump();
+        var unhandled = UiHelpers.UnhandledKeys(ui.Window);
+        PastThePause(ui, clock);
+
+        PressAzertyOne(ui);                                                            // "&", on the first place of the number row
+
+        Assert.Equal(new[] { "PostgreSQL" }, ui.Draft.Chosen(0));
+        Assert.Empty(unhandled);
+        Assert.Empty(ui.Answers);
+
+        PressAzertyOne(ui, RawInputModifiers.Shift);                                   // Shift+& types "1": a character, not a choice
+        ui.Press(Key.Down);
+        ui.Press(Key.Space);
+        Assert.Equal(new[] { "SQLite" }, ui.Draft.Chosen(0));
+        PressAzertyOne(ui, RawInputModifiers.Shift);
+        Assert.Equal(new[] { "SQLite" }, ui.Draft.Chosen(0));
+        ui.Window.Close();
+    }
+
+    [AvaloniaFact]
+    public void Digits_with_modifiers_choose_nothing()
+    {
+        var clock = new ManualClock();
+        var c = new ChatConversation();
+        var ui = Open(c, clock);
+        c.Apply(Asked("q1", OneQuestion));
+        UiHelpers.Pump();
+        PastThePause(ui, clock);
+
+        foreach (var modifiers in new[]
+                 {
+                     RawInputModifiers.Shift, RawInputModifiers.Control, RawInputModifiers.Control | RawInputModifiers.Alt,
+                     RawInputModifiers.Alt, RawInputModifiers.Meta,
+                 })
+        {
+            ui.Press(Key.D1, modifiers);
+            ui.Press(Key.D3, modifiers);
+        }
+
+        Assert.Empty(ui.Draft.Chosen(0));
+        Assert.False(ui.Draft.OtherChosen(0));
+        Assert.Empty(ui.Answers);
+        ui.Window.Close();
+    }
+
+    [AvaloniaFact]
+    public void The_numeric_keypad_chooses_too()
+    {
+        var clock = new ManualClock();
+        var c = new ChatConversation();
+        var ui = Open(c, clock);
+        c.Apply(Asked("q1", OneQuestion));
+        UiHelpers.Pump();
+        PastThePause(ui, clock);
+
+        ui.Press(Key.NumPad2);
+
+        Assert.Equal(new[] { "SQLite" }, ui.Draft.Chosen(0));
+        Assert.Same(ui.Option("SQLite"), ui.Focused);
+        ui.Press(Key.NumPad1);
+        Assert.Equal(new[] { "PostgreSQL" }, ui.Draft.Chosen(0));
+        Assert.Empty(ui.Answers);
+        ui.Window.Close();
+    }
+
+    [AvaloniaFact]
+    public void A_digit_waits_for_the_pause_and_a_number_without_an_option_does_nothing()
+    {
+        var clock = new ManualClock();
+        var c = new ChatConversation();
+        var ui = Open(c, clock);
+        c.Apply(Asked("q1", OneQuestion));
+        UiHelpers.Pump();
+        var unhandled = UiHelpers.UnhandledKeys(ui.Window);
+
+        ui.Press(Key.D2);                                                              // too soon, as Enter is
+        Assert.Empty(ui.Draft.Chosen(0));
+        PastThePause(ui, clock);
+        ui.Press(Key.D7);                                                              // two options and "Other": no seventh
+        ui.Press(Key.D9);
+        Assert.Empty(ui.Draft.Chosen(0));
+        Assert.False(ui.Draft.OtherChosen(0));
+        Assert.Empty(unhandled);                                                       // taken all the same
+        Assert.Empty(ui.Answers);
+        ui.Window.Close();
+    }
+
+    [AvaloniaFact]
+    public void No_key_past_nine()
+    {
+        var clock = new ManualClock();
+        var c = new ChatConversation();
+        var ui = Open(c, clock);
+        c.Apply(Asked("q1", NineOptions));
+        UiHelpers.Pump();
+        PastThePause(ui, clock);
+
+        Assert.Equal("9", AutomationProperties.GetAcceleratorKey(ui.Option("O9")));
+        Assert.Equal("1", AutomationProperties.GetAcceleratorKey(ui.Option("O1")));
+        Assert.True(string.IsNullOrEmpty(AutomationProperties.GetAcceleratorKey(ui.Option("Other"))));   // it would be the tenth
+        Assert.Equal(new[] { "1", "2", "3", "4", "5", "6", "7", "8", "9" }, KeyMarks(ui).Select(t => t.Text));
+
+        ui.Press(Key.D9);
+        Assert.Equal(new[] { "O9" }, ui.Draft.Chosen(0));
+        ui.Press(Key.D0);                                                              // no tenth key, and no zero
+        Assert.Equal(new[] { "O9" }, ui.Draft.Chosen(0));
+        Assert.False(ui.Draft.OtherChosen(0));
+        ui.Window.Close();
+    }
+
+    [AvaloniaFact]
+    public void One_no_longer_submits()
+    {
+        var clock = new ManualClock();
+        var c = new ChatConversation();
+        var ui = Open(c, clock);
+        c.Apply(Asked("q1", OneQuestion));
+        UiHelpers.Pump();
+        var unhandled = UiHelpers.UnhandledKeys(ui.Window);
+        PastThePause(ui, clock);
+        Assert.Null(AutomationProperties.GetAcceleratorKey(ui.Submit));
+        Assert.DoesNotContain(UiHelpers.Texts(ui.Submit), t => t == "1");               // the button has no number any more
+
+        ui.Press(Key.D1);                                                              // everything answered, and "1" marks the first option
+        Assert.Equal(new[] { "PostgreSQL" }, ui.Draft.Chosen(0));
+        Assert.True(ui.Draft.AllAnswered);
+        Assert.Empty(ui.Answers);
+        Assert.Empty(unhandled);
 
         UiHelpers.Click(ui.Window, ui.Option("Other"));
         var field = ui.Field!;
@@ -396,10 +606,58 @@ public class QuestionCardKeysTests
         ui.Press(Key.Tab, RawInputModifiers.Shift);                                    // back on "Other", out of the field
         Assert.Same(ui.Option("Other"), ui.Focused);
         clock.Advance(1500);                                                           // once the typing paused
-        ui.Press(Key.D1);
+        ui.Press(Key.D1);                                                              // still no send
+        Assert.Empty(ui.Answers);
+        Assert.Equal(new[] { "PostgreSQL" }, ui.Draft.Chosen(0));
 
+        UiHelpers.Click(ui.Window, ui.Submit);                                         // the button sends, with the first option
         var answer = Assert.Single(ui.Answers);
-        Assert.Equal(new[] { new QuestionAnswer(FirstQuestion, "1") }, answer.Answers);
+        Assert.Equal(new[] { new QuestionAnswer(FirstQuestion, "PostgreSQL") }, answer.Answers);
+        ui.Window.Close();
+    }
+
+    [AvaloniaFact]
+    public void The_key_marks_show_beside_the_labels_and_hide_in_other()
+    {
+        var clock = new ManualClock();
+        var c = new ChatConversation();
+        var ui = Open(c, clock);
+        c.Apply(Asked("q1", OneQuestion));
+        UiHelpers.Pump();
+        PastThePause(ui, clock);
+
+        // each option has its number beside the label; the keyboard is on the first option: they show
+        Assert.Equal(new[] { "1", "2", "3" }, KeyMarks(ui).Select(t => t.Text));
+        Assert.All(KeyMarks(ui), t => Assert.True(t.IsEffectivelyVisible));
+        foreach (var label in new[] { "PostgreSQL", "SQLite", "Other" })
+        {
+            var texts = UiHelpers.Texts(ui.Option(label));
+            Assert.Equal(label, texts[0]);
+            Assert.Equal(label == "PostgreSQL" ? "1" : label == "SQLite" ? "2" : "3", texts[1]);
+        }
+
+        ui.Option("Other").Focus(NavigationMethod.Tab);                                // on the "Other" row: none
+        UiHelpers.Pump();
+        Assert.All(KeyMarks(ui), t => Assert.False(t.IsEffectivelyVisible));
+        ui.Option("SQLite").Focus(NavigationMethod.Tab);                               // back on an option: they come back
+        UiHelpers.Pump();
+        Assert.All(KeyMarks(ui), t => Assert.True(t.IsEffectivelyVisible));
+
+        ui.Press(Key.D3);                                                              // in the field: none
+        Assert.Same(ui.Field, ui.Focused);
+        UiHelpers.Pump();
+        Assert.All(KeyMarks(ui), t => Assert.False(t.IsEffectivelyVisible));
+        ui.Press(Key.Tab, RawInputModifiers.Shift);                                    // out of the field, on its row: still none
+        UiHelpers.Pump();
+        Assert.Same(ui.Option("Other"), ui.Focused);
+        Assert.All(KeyMarks(ui), t => Assert.False(t.IsEffectivelyVisible));
+        ui.Press(Key.Up);
+        UiHelpers.Pump();
+        Assert.All(KeyMarks(ui), t => Assert.True(t.IsEffectivelyVisible));
+
+        UiHelpers.Input(ui.View).Focus();                                              // the card open and the keyboard elsewhere: none
+        UiHelpers.Pump();
+        Assert.All(KeyMarks(ui), t => Assert.False(t.IsEffectivelyVisible));
         ui.Window.Close();
     }
 
@@ -670,18 +928,19 @@ public class QuestionCardKeysTests
         var ui = Open(c, clock);
         UiHelpers.Pump();
 
-        // "1" sends the question, and its repeat does not answer the request that comes next
+        // Enter on the chosen option sends the question (the keys 1 to 9 only choose, so "1" no longer sends it), and its repeat does
+        // not answer the request that comes next (the permission card's own digits and their repeat are in PermissionPromptTests)
         PastThePause(ui, clock);
         ui.Press(Key.Space);                                                           // PostgreSQL
-        UiHelpers.KeyDown(ui.Window, Key.D1);
+        UiHelpers.KeyDown(ui.Window, Key.Enter);
         Assert.Equal("q1", Assert.Single(ui.Answers).Request.RequestId);
         PastThePause(ui, clock);
         Assert.Equal("r2", ui.Prompt.Request!.RequestId);
-        UiHelpers.KeyDown(ui.Window, Key.D1);                                          // held: the keyboard repeats it
-        UiHelpers.KeyDown(ui.Window, Key.D1);
+        UiHelpers.KeyDown(ui.Window, Key.Enter);                                       // held: the keyboard repeats it
+        UiHelpers.KeyDown(ui.Window, Key.Enter);
         Assert.Single(ui.Answers);
-        UiHelpers.KeyUp(ui.Window, Key.D1);
-        UiHelpers.Press(ui.Window, Key.D1);                                            // pressed again: an answer
+        UiHelpers.KeyUp(ui.Window, Key.Enter);
+        UiHelpers.Press(ui.Window, Key.Enter);                                         // pressed again: an answer
         Assert.Equal("r2", ui.Answers[1].Request.RequestId);
 
         // Enter on the chosen option of the last question, the same way
@@ -735,7 +994,7 @@ public class QuestionCardKeysTests
         now = now.AddMilliseconds(500);
         ui.Option("PostgreSQL").Focus(NavigationMethod.Tab);
 
-        ui.Press(Key.D1);                                                              // "1",
+        ui.Press(Key.D1);                                                              // "1" chooses and never sends,
         ui.Press(Key.Enter);                                                           // Enter on the chosen option of the last question
         ui.Submit.Focus(NavigationMethod.Tab);
         ui.Press(Key.Enter);                                                           // and Enter on the button: all held
@@ -1123,7 +1382,8 @@ public class QuestionCardKeysTests
         ui.Press(Key.Space);                                                           // Lint
         ui.Press(Key.Up);
         ui.Press(Key.Enter);                                                           // Unit tests, after it
-        ui.Press(Key.D1);
+        ui.Submit.Focus(NavigationMethod.Tab);
+        ui.Press(Key.Enter);                                                           // "Submit answers"
 
         var answer = Assert.Single(ui.Answers);
         Assert.Equal("77fde018-913a-467b-bbea-73675b40e7ab", answer.Request.RequestId);

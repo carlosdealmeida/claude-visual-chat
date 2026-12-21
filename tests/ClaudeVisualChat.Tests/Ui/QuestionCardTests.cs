@@ -935,7 +935,7 @@ public class QuestionCardTests
         Assert.Same(ui.Option("PostgreSQL"), UiHelpers.Focused(ui.Window));            // the keyboard leaves the hidden "Yes" for the card
         ui.Answers.Clear();
 
-        // the digits of the permission card answer nothing, "1" sends only answers there are, and Enter chooses the option it is on
+        // the digits of the permission card answer nothing: here they choose the options they number, and none sends; Enter chooses the option it is on
         UiHelpers.Press(ui.Window, Key.D2);
         UiHelpers.Press(ui.Window, Key.D3);
         UiHelpers.Press(ui.Window, Key.D1);

@@ -2422,6 +2422,18 @@
     <Setter Property="FontWeight" Value="Medium" />
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
+  <!-- the key of an option, at the right of its label, dimmed; hidden while the keyboard is in "Other" or not on the card (the card
+       adds keysHidden to the options). A single digit, so no fixed-width figures are asked for -->
+  <Style Selector="TextBlock.ClaudeChatQuestionKey">
+    <Setter Property="Margin" Value="8,0,0,0" />
+    <Setter Property="Opacity" Value="0.6" />
+    <Setter Property="FontWeight" Value="Normal" />
+    <Setter Property="Foreground" Value="{DynamicResource ClaudeChat.Foreground}" />
+    <Setter Property="FontSize" Value="{DynamicResource ClaudeChat.QuestionLabelFontSize}" />
+  </Style>
+  <Style Selector="StackPanel.ClaudeChatQuestionOptions.keysHidden TextBlock.ClaudeChatQuestionKey">
+    <Setter Property="IsVisible" Value="False" />
+  </Style>
   <Style Selector="TextBlock.ClaudeChatQuestionDescription">
     <Setter Property="Foreground" Value="{DynamicResource ClaudeChat.ForegroundMuted}" />
     <Setter Property="FontSize" Value="{DynamicResource ClaudeChat.QuestionSmallFontSize}" />
