@@ -104,7 +104,7 @@ public class QuestionCardTouchTests
 
         public Button Submit => UiHelpers.ButtonWithText(Prompt, "Submit answers");
 
-        public Button Close => UiHelpers.ButtonWithText(Prompt, "Close");
+        public Button Close => UiHelpers.ButtonWithText(Prompt, "Cancel");
 
         /// <summary>The fold buttons on screen: the frame's and the card's.</summary>
         public List<Button> Folds => Prompt.GetVisualDescendants().OfType<Button>()

@@ -107,8 +107,14 @@ public class ChatStringsTests
         Assert.Equal("Sem prévia para esta opção", Pt.QuestionNoPreview);
         Assert.Equal("Pause typing, then answer", En.QuestionPauseTyping);
         Assert.Equal("Pare de digitar e depois responda", Pt.QuestionPauseTyping);
-        Assert.Equal("Close", En.QuestionClose);
-        Assert.Equal("Fechar", Pt.QuestionClose);
+        Assert.Equal("Cancel", En.QuestionClose);
+        Assert.Equal("Cancelar", Pt.QuestionClose);
+        Assert.Equal("Next question", En.QuestionNext);
+        Assert.Equal("Próxima pergunta", Pt.QuestionNext);
+        Assert.Equal("Enter to continue · Esc to cancel", En.QuestionHintContinue);
+        Assert.Equal("Enter para continuar · Esc para cancelar", Pt.QuestionHintContinue);
+        Assert.Equal("Enter to submit · Esc to cancel", En.QuestionHintSubmit);
+        Assert.Equal("Enter para enviar · Esc para cancelar", Pt.QuestionHintSubmit);
         Assert.Equal("No questions provided", En.QuestionNoQuestions);
         Assert.Equal("Nenhuma pergunta recebida", Pt.QuestionNoQuestions);
         Assert.Equal("Answer needed before you continue", En.QuestionAnswerNeeded);

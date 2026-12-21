@@ -177,7 +177,7 @@ internal sealed partial class QuestionCard : UserControl
         _submit.Classes.Add("ClaudeChatButton");
         _submit.Classes.Add("ClaudeChatOption");
         _submit.Classes.Add("primary");
-        _submit.Click += (_, _) => Submit();
+        _submit.Click += (_, _) => PressButton();
         _hint.Classes.Add("ClaudeChatPermissionHint");
 
         // the area, with the preview beside or under it, takes what the bar, the button and the hint leave, when the frame's 70 % of
@@ -646,7 +646,54 @@ internal sealed partial class QuestionCard : UserControl
         if (_armed && _request != null) Declined?.Invoke(); // it may have just appeared under the pointer
     }
 
-    private void UpdateSubmit() => _submit.IsEnabled = CanSubmit;
+    /// <summary>
+    /// A question other than the one on view still has no answer: the button says "Next question" and moves on. Once the one on view
+    /// is the only one left, or none is, it says "Submit answers" (which waits for the answer, if the one on view has none).
+    /// </summary>
+    private bool NextMode => _draft is { } draft && NextUnanswered(draft) >= 0;
+
+    /// <summary>
+    /// "Next question" can act: the frame's pause is over and the question on view has an answer. The one it goes to is the first
+    /// without an answer after this one, going round to the first.
+    /// </summary>
+    private bool CanNext =>
+        _armed && _request != null && ReferenceEquals(_request, _draftRequest) && _draft is { } draft
+        && draft.IsAnswered(draft.Current) && NextUnanswered(draft) >= 0;
+
+    /// <summary>The first question without an answer after the one on view, going round to the first; -1 when none is left.</summary>
+    private static int NextUnanswered(QuestionDraft draft)
+    {
+        var count = draft.Questions.Count;
+        for (var step = 1; step < count; step++)
+        {
+            var index = (draft.Current + step) % count;
+            if (!draft.IsAnswered(index)) return index;
+        }
+        return -1;
+    }
+
+    /// <summary>What a click on the button does: moves on to the next question without an answer, or sends once every question has one.</summary>
+    private void PressButton()
+    {
+        if (!NextMode) Submit();
+        else GoNext();
+    }
+
+    private void GoNext()
+    {
+        if (!CanNext) return; // drawn disabled then
+        var draft = _draft!;
+        CancelAdvance();
+        draft.Current = NextUnanswered(draft);
+    }
+
+    private void UpdateSubmit()
+    {
+        var next = NextMode;
+        _submitText.Text = next ? Strings.QuestionNext : Strings.QuestionSubmit;
+        _submit.IsEnabled = next ? CanNext : CanSubmit;
+        UpdateHint();
+    }
 
     /// <summary>Folded, only the bar is left; the fold button names the other state, and the touch layout, where the card does not fold, has none.</summary>
     private void UpdateFold()
@@ -688,8 +735,7 @@ internal sealed partial class QuestionCard : UserControl
     private void Label()
     {
         var strings = Strings;
-        _submitText.Text = strings.QuestionSubmit;
-        UpdateHint();
+        UpdateSubmit(); // the button's text and the hint
         _empty.Text = strings.QuestionNoQuestions;
         _field.Watermark = strings.QuestionTypeYourAnswer;
         AutomationProperties.SetName(_close, strings.QuestionClose);

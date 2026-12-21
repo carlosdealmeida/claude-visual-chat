@@ -110,7 +110,9 @@ public class QuestionCardTests
 
         public Button Submit => UiHelpers.ButtonWithText(Prompt, "Submit answers");
 
-        public Button Close => UiHelpers.ButtonWithText(Prompt, "Close");
+        public Button Next => UiHelpers.ButtonWithText(Prompt, "Next question");
+
+        public Button Close => UiHelpers.ButtonWithText(Prompt, "Cancel");
 
         /// <summary>The fold button on screen: the card's own, in its bar of tabs (the frame's hides with a question).</summary>
         public Button Fold => Prompt.GetVisualDescendants().OfType<Button>()
@@ -160,7 +162,7 @@ public class QuestionCardTests
         foreach (var expected in new[]
                  {
                      "Database", "Checks", FirstQuestion, "PostgreSQL", "Relational, with JSON", "SQLite", "One file, no server", "MySQL",
-                     "Relational, widely hosted", "Other", "1", "Submit answers", "Esc to cancel",
+                     "Relational, widely hosted", "Other", "1", "Next question", "Esc to cancel",
                  })
             Assert.Contains(expected, texts);
         Assert.DoesNotContain("Yes", texts);                                           // none of the permission card
@@ -170,7 +172,7 @@ public class QuestionCardTests
         Assert.Equal(new[] { "PostgreSQL", "SQLite", "MySQL", "Other" }, ui.Options.Select(o => UiHelpers.Texts(o)[0]));
         Assert.All(ui.Options, o => Assert.IsType<RadioButton>(o));                    // a single choice
         Assert.Equal("Collapse", AutomationProperties.GetName(ui.Fold));
-        Assert.Equal("Close", AutomationProperties.GetName(ui.Close));
+        Assert.Equal("Cancel", AutomationProperties.GetName(ui.Close));
 
         UiHelpers.Click(ui.Window, ui.TabOf("Checks"));
         Assert.Contains(SecondQuestion, ui.Texts);
@@ -391,7 +393,7 @@ public class QuestionCardTests
         var ui = Open(c, clock);
         c.Apply(Asked("q1"));
         UiHelpers.Pump();
-        var submit = ui.Submit;
+        var submit = ui.Next;                                                          // the same button, which says "Submit answers" from the last question on
         Assert.False(submit.IsEnabled);                                                // nothing answered, and too soon
         Assert.Equal(0.5, submit.Opacity, 2);
 
@@ -494,7 +496,7 @@ public class QuestionCardTests
         c.Apply(Asked("q1"));
         UiHelpers.Pump();
         var close = ui.Close;
-        Assert.Equal("Close", ToolTip.GetTip(close));
+        Assert.Equal("Cancel", ToolTip.GetTip(close));
 
         UiHelpers.Click(ui.Window, close);                                             // it just appeared under the pointer
         Assert.Empty(ui.Answers);
@@ -636,7 +638,7 @@ public class QuestionCardTests
         Assert.Equal("Expand", AutomationProperties.GetName(fold));
         Assert.Contains("Database", ui.Texts);
         Assert.Contains("Checks", ui.Texts);
-        foreach (var gone in new[] { FirstQuestion, "PostgreSQL", "Other", "Submit answers", "Esc to cancel" })
+        foreach (var gone in new[] { FirstQuestion, "PostgreSQL", "Other", "Next question", "Esc to cancel" })
             Assert.DoesNotContain(gone, ui.Texts);
         Assert.Empty(ui.Options);
         Assert.True(ui.Prompt.Bounds.Height < open / 2);
@@ -646,7 +648,7 @@ public class QuestionCardTests
         Assert.Equal("Collapse", AutomationProperties.GetName(fold));
         Assert.Equal(1, ui.Tab);
         Assert.Contains(SecondQuestion, ui.Texts);
-        Assert.Contains("Submit answers", ui.Texts);
+        Assert.Contains("Next question", ui.Texts);
 
         UiHelpers.Click(ui.Window, ui.TabOf("Database"));                              // and open, a tab only changes the question
         Assert.False(ui.Prompt.IsFolded);
@@ -818,7 +820,7 @@ public class QuestionCardTests
         Assert.All(ui.Options, o => Assert.False(o.IsChecked));
         Assert.Null(ui.Field);
         Assert.All(ui.Tabs, t => Assert.DoesNotContain("answered", t.Classes));
-        Assert.False(ui.Submit.IsEnabled);
+        Assert.False(ui.Next.IsEnabled);
         ui.Window.Close();
     }
 
@@ -950,6 +952,25 @@ public class QuestionCardTests
         Assert.Equal("q1", answer.Request.RequestId);
         Assert.Equal(PermissionDecision.Deny, answer.Decision);
         Assert.Equal(AskUserQuestion.DeclineMessage, answer.Message);
+        ui.Window.Close();
+    }
+
+    [AvaloniaFact]
+    public void The_cross_is_named_cancel()
+    {
+        var c = new ChatConversation();
+        c.Apply(Asked("q1"));
+        var ui = Open(c);
+        UiHelpers.Pump();
+        Assert.Equal("Cancel", AutomationProperties.GetName(ui.Close));
+        Assert.Equal("Cancel", ToolTip.GetTip(ui.Close));
+
+        var close = ui.Close;
+        ui.View.Strings = ChatStrings.PortugueseBrazil;
+        UiHelpers.Pump();
+        Assert.Equal("Cancelar", AutomationProperties.GetName(close));
+        Assert.Contains("Próxima pergunta", ui.Texts);                                 // the button follows the language too
+        Assert.Contains("Esc para cancelar", ui.Texts);
         ui.Window.Close();
     }
 }

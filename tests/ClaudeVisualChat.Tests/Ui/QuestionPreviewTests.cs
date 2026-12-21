@@ -110,7 +110,8 @@ public class QuestionPreviewTests
         public Button TabOf(string header) => Prompt.GetVisualDescendants().OfType<Button>()
             .Single(b => b.Classes.Contains("ClaudeChatQuestionTab") && b.IsEffectivelyVisible && UiHelpers.Texts(b).Contains(header));
 
-        public Button Submit => UiHelpers.ButtonWithText(Prompt, "Submit answers");
+        /// <summary>The card's button, whichever it says: "Next question" or "Submit answers".</summary>
+        public Button Submit => Prompt.GetVisualDescendants().OfType<Button>().Single(b => b.Classes.Contains("primary") && b.IsEffectivelyVisible);
 
         private T Part<T>(string cls) where T : Control =>
             Prompt.GetVisualDescendants().OfType<T>().Single(c => c.Classes.Contains(cls));

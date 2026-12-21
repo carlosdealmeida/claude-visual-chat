@@ -129,7 +129,7 @@ internal sealed partial class QuestionCard
             if (!plain || !shown) return; // Shift+Enter and the like choose and send nothing
             if (e.Key == Key.Space) _spaceOn = source; // it acts as it comes up, as a button's does: a held Space acts once
             else if (row >= 0) EnterOnRow(row);
-            else KeyboardSubmit();
+            else KeyboardPress();
             return;
         }
         if (DigitOf(e) is > 0 and var digit)
@@ -214,6 +214,7 @@ internal sealed partial class QuestionCard
         var inCard = focused != null && (ReferenceEquals(focused, this) || this.IsVisualAncestorOf(focused));
         var hide = !inCard || ReferenceEquals(focused, _otherRow) || ReferenceEquals(focused, _field) || _field.IsKeyboardFocusWithin;
         _options.Classes.Set("keysHidden", hide);
+        UpdateHint(); // the keyboard going to or from the button or a chosen option changes what Enter says
     }
 
     private void OnKeyUpFirst(object? sender, KeyEventArgs e)
@@ -228,7 +229,7 @@ internal sealed partial class QuestionCard
         e.Handled = true; // the button's own Space would click it as it comes up
         if (!ReferenceEquals(on, source)) return; // it went down somewhere else
         if (row >= 0) Choose(_shown, _rows[row].Label);
-        else KeyboardSubmit(); // a click of the keyboard, held for the typing as Enter is
+        else KeyboardPress(); // a click of the keyboard, held for the typing as Enter is
     }
 
     /// <summary>
@@ -247,8 +248,9 @@ internal sealed partial class QuestionCard
 
     /// <summary>
     /// Enter on a row, after the pause: a row not chosen is chosen as Space chooses it (a check box chosen is unchosen, and sends
-    /// nothing); on the chosen option of a single choice it moves on to the next question <see cref="AdvanceTime"/> later, as a click
-    /// does, and on the last question it sends.
+    /// nothing). On the chosen option of a single choice it moves on to the next question <see cref="AdvanceTime"/> later, as a click
+    /// does, and on the last question it does what the button does. On a chosen check box Enter goes on to the button (see
+    /// <see cref="EnterPassesOn"/>).
     /// </summary>
     private void EnterOnRow(int index)
     {
@@ -256,11 +258,47 @@ internal sealed partial class QuestionCard
         var label = _rows[index].Label;
         if (label != null && !draft.Questions[_shown].MultiSelect && draft.Chosen(_shown).Contains(label))
         {
-            if (draft.IsLast) KeyboardSubmit();
+            if (draft.IsLast) KeyboardPress();
             else StartAdvance(_shown);
             return;
         }
-        Choose(_shown, label);
+        if (EnterPassesOn(index)) KeyboardPress();
+        else Choose(_shown, label);
+    }
+
+    /// <summary>
+    /// Enter on a chosen check box leaves it as it is and goes on to the button, the extension's rule: while "Next question" is
+    /// ready, on any chosen box; once every question has an answer, on the last chosen box in the order of the list (the others, and
+    /// "Other", unchoose as before).
+    /// </summary>
+    private bool EnterPassesOn(int index)
+    {
+        if (_draft is not { } draft || _shown < 0 || !draft.Questions[_shown].MultiSelect) return false;
+        var label = _rows[index].Label;
+        if (label == null || !draft.Chosen(_shown).Contains(label)) return false;
+        if (NextMode) return true;
+        for (var i = index + 1; i < _rows.Count; i++)
+        {
+            var later = _rows[i].Label;
+            if (later != null && draft.Chosen(_shown).Contains(later)) return false;
+        }
+        return !draft.OtherChosen(_shown); // "Other" chosen after it is the last
+    }
+
+    /// <summary>
+    /// What Enter, Space or a click of the keyboard does on the button: moves on to the next question without an answer (the screen
+    /// reader hears that one is needed when this one has none), or sends once every question has one (<see cref="KeyboardSubmit"/>).
+    /// </summary>
+    private void KeyboardPress()
+    {
+        if (!NextMode)
+        {
+            KeyboardSubmit();
+            return;
+        }
+        if (!_armed || _draft is not { } draft) return;
+        if (!draft.IsAnswered(draft.Current)) Announce?.Invoke(Strings.QuestionAnswerNeeded);
+        else GoNext();
     }
 
     /// <summary>↑/↓: the keyboard to the option before or after, going round past "Other" and the first; from the bar, to the first or to "Other".</summary>
@@ -292,7 +330,7 @@ internal sealed partial class QuestionCard
     }
 
     /// <summary>
-    /// A send from the keyboard: Enter or Space on "Submit answers", Enter on the chosen option of the last question. It waits for
+    /// A send from the keyboard, with the button saying "Submit answers": Enter or Space on it, Enter on the chosen option of the last question. It waits for
     /// the pause and for every answer (the screen reader hears that one is needed), and is held while the user types
     /// (<see cref="TypingGuardHolds"/>): the hint and the screen reader then say to pause typing.
     /// </summary>
@@ -326,13 +364,39 @@ internal sealed partial class QuestionCard
     private bool FieldTypedJustNow => _fieldTypedAt is { } typed && Clock.Now - typed < PermissionPrompt.TypingPause;
 
     /// <summary>
-    /// The hint under the button: "Esc to cancel", or "Pause typing, then answer" while a send waits for the typing. Folded, none; in
-    /// the touch layout only the second, as its permission card says nothing of Esc.
+    /// The hint under the button: "Pause typing, then answer" while a send waits for the typing; else, with the keyboard on the active
+    /// button or on an option whose Enter goes on, what that Enter does ("Enter to continue" or "Enter to submit", each with
+    /// "Esc to cancel"); else "Esc to cancel". Folded, none; in the touch layout only the first, as its permission card says nothing
+    /// of Esc.
     /// </summary>
     private void UpdateHint()
     {
-        _hint.Text = _pausing ? Strings.QuestionPauseTyping : Strings.PermissionEscToCancel;
+        string text;
+        if (_pausing) text = Strings.QuestionPauseTyping;
+        else if (EnterActs() is { } sends) text = sends ? Strings.QuestionHintSubmit : Strings.QuestionHintContinue;
+        else text = Strings.PermissionEscToCancel;
+        _hint.Text = text;
         _hint.IsVisible = !_folded && (_pausing || !IsTouch);
+    }
+
+    /// <summary>
+    /// Null when Enter where the keyboard is does nothing of the button's; else whether it sends the answers (true) or moves on
+    /// (false): on the active button, on a chosen option of a single choice (it moves on, or on the last question does what the button
+    /// does) and on a check box that goes on to the button.
+    /// </summary>
+    private bool? EnterActs()
+    {
+        if (_folded || !_submit.IsEnabled || _draft is not { } draft) return null;
+        var focused = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() as Control;
+        if (focused == null) return null;
+        var sends = !NextMode;
+        if (ReferenceEquals(focused, _submit)) return sends;
+        var row = RowOf(focused);
+        if (row < 0 || _shown < 0 || _shown != draft.Current) return null;
+        var label = _rows[row].Label;
+        if (label == null || !draft.Chosen(_shown).Contains(label)) return null;
+        if (draft.Questions[_shown].MultiSelect) return EnterPassesOn(row) ? sends : null;
+        return draft.IsLast ? sends : false;
     }
 
     private void StopPausing()

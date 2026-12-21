@@ -126,6 +126,8 @@ public class QuestionCardKeysTests
 
         public Button Submit => UiHelpers.ButtonWithText(Prompt, "Submit answers");
 
+        public Button Next => UiHelpers.ButtonWithText(Prompt, "Next question");
+
         /// <summary>The card's fold button, in its bar of tabs.</summary>
         public Button Fold => Prompt.GetVisualDescendants().OfType<Button>()
             .Single(b => b.Classes.Contains("ClaudeChatPermissionFold") && b.IsEffectivelyVisible);
@@ -319,12 +321,10 @@ public class QuestionCardKeysTests
         ui.Press(Key.Enter);
         Assert.Equal(new[] { "English" }, ui.Draft.Chosen(1));
         Assert.False(ui.Card.NeedsTicks);                                              // the last question moves on to nothing
-        ui.Press(Key.Enter);                                                           // chosen: it would send, but the database has no answer
+        ui.Press(Key.Enter);                                                           // chosen: it would send, but the database has no answer, so it moves on to it
         Assert.Empty(ui.Answers);
-        Assert.Equal(1, ui.Tab);
-        Assert.Contains("Answer needed before you continue", ui.Heard);
+        Assert.Equal(0, ui.Tab);
 
-        ui.Press(Key.Left);
         ui.Press(Key.Space);                                                           // PostgreSQL
         ui.Press(Key.Right);
         Assert.Same(ui.Option("English"), ui.Focused);                                 // back on its choice
@@ -338,7 +338,7 @@ public class QuestionCardKeysTests
     }
 
     [AvaloniaFact]
-    public void Enter_on_a_checked_box_unchecks_it_and_sends_nothing()
+    public void Enter_on_a_checked_box_that_is_not_the_last_unchecks_it_and_sends_nothing()
     {
         var clock = new ManualClock();
         var c = new ChatConversation();
@@ -352,12 +352,15 @@ public class QuestionCardKeysTests
         Assert.True(ui.Option("Unit tests").IsChecked);
         Assert.True(ui.Draft.AllAnswered);
         Assert.True(ui.Submit.IsEnabled);
+        ui.Press(Key.Down);
+        ui.Press(Key.Space);                                                           // "Lint" after it: the last one ticked
+        ui.Option("Unit tests").Focus(NavigationMethod.Tab);
 
-        ui.Press(Key.Enter);                                                           // ticked: Enter unticks it, and sends nothing
+        ui.Press(Key.Enter);                                                           // ticked, and not the last: Enter unticks it, and sends nothing
 
         Assert.False(ui.Option("Unit tests").IsChecked);
-        Assert.Empty(ui.Draft.Chosen(1));
-        Assert.False(ui.Draft.AllAnswered);
+        Assert.Equal(new[] { "Lint" }, ui.Draft.Chosen(1));
+        Assert.True(ui.Draft.AllAnswered);
         Assert.Same(ui.Option("Unit tests"), ui.Focused);
         Assert.Equal(1, ui.Tab);
         Assert.Empty(ui.Answers);
@@ -1090,7 +1093,7 @@ public class QuestionCardKeysTests
 
         clock.Advance(500);                                                            // 1.5 s: the hint comes back with the next tick
         ui.Prompt.Tick();
-        Assert.Contains("Esc to cancel", ui.Texts);
+        Assert.Contains("Enter to submit · Esc to cancel", ui.Texts);                  // the button has the keyboard
         Assert.False(ui.Prompt.IsTicking);
         ui.Press(Key.Enter);
         Assert.Equal("q2", ui.Answers[1].Request.RequestId);
@@ -1178,7 +1181,7 @@ public class QuestionCardKeysTests
         PastThePause(ui, clock);
         UiHelpers.Input(ui.View).Focus();
         UiHelpers.Type(ui.Window, "half a thought");                                   // typing in the reply box...
-        var close = UiHelpers.ButtonWithText(ui.Prompt, "Close");
+        var close = UiHelpers.ButtonWithText(ui.Prompt, "Cancel");
         close.Focus(NavigationMethod.Tab);                                             // ...and the keyboard on the card's ×
         c.AnswerPermission(c.CurrentPermission!, PermissionDecision.Deny, AskUserQuestion.DeclineMessage);
         UiHelpers.Pump();
@@ -1415,7 +1418,7 @@ public class QuestionCardKeysTests
         Assert.True(ui.Prompt.ShowsQuestion);
         Assert.Empty(ui.Answers);
 
-        UiHelpers.Click(ui.Window, UiHelpers.ButtonWithText(ui.Prompt, "Close"));      // declined: a drop attaches again
+        UiHelpers.Click(ui.Window, UiHelpers.ButtonWithText(ui.Prompt, "Cancel"));      // declined: a drop attaches again
         UiHelpers.Pump();
         Assert.Null(c.CurrentPermission);
         UiHelpers.Drag(DragDrop.DragEnterEvent, files, UiHelpers.ItemList(ui.View));
@@ -1454,6 +1457,249 @@ public class QuestionCardKeysTests
         Assert.Equal("77fde018-913a-467b-bbea-73675b40e7ab", answer.Request.RequestId);
         Assert.Equal(PermissionDecision.Allow, answer.Decision);
         Assert.Equal(RecordedAnswers, answer.Answers);                                 // as the mouse answers it
+        ui.Window.Close();
+    }
+
+    // ---- "Next question", the hints and the cross ----
+
+    private const string ThreeSingle =
+        "{\"questions\":[" +
+        "{\"question\":\"First?\",\"header\":\"One\",\"options\":[{\"label\":\"A1\"},{\"label\":\"A2\"}],\"multiSelect\":false}," +
+        "{\"question\":\"Second?\",\"header\":\"Two\",\"options\":[{\"label\":\"B1\"},{\"label\":\"B2\"}],\"multiSelect\":false}," +
+        "{\"question\":\"Third?\",\"header\":\"Three\",\"options\":[{\"label\":\"C1\"},{\"label\":\"C2\"}],\"multiSelect\":false}]}";
+
+    [AvaloniaFact]
+    public void The_button_says_next_question_until_every_question_is_answered()
+    {
+        var clock = new ManualClock();
+        var c = new ChatConversation();
+        var ui = Open(c, clock);
+        c.Apply(Asked("q1", TwoSingle));
+        UiHelpers.Pump();
+        PastThePause(ui, clock);
+        Assert.Contains("Next question", ui.Texts);
+        Assert.DoesNotContain("Submit answers", ui.Texts);
+        Assert.False(ui.Next.IsEnabled);                                               // nothing is answered yet
+
+        ui.Option("PostgreSQL").Focus(NavigationMethod.Tab);
+        ui.Press(Key.Space);
+        Assert.True(ui.Next.IsEnabled);
+        UiHelpers.Click(ui.Window, ui.Next);
+        Assert.Equal(1, ui.Tab);                                                       // on to the second question, nothing sent
+        Assert.Empty(ui.Answers);
+        Assert.Contains("Submit answers", ui.Texts);                                    // this is the only one left
+        Assert.False(ui.Submit.IsEnabled);                                             // and it has no answer yet
+
+        ui.Option("English").Focus(NavigationMethod.Tab);
+        ui.Press(Key.Space);
+        Assert.Contains("Submit answers", ui.Texts);
+        Assert.DoesNotContain("Next question", ui.Texts);
+        Assert.True(ui.Submit.IsEnabled);
+        UiHelpers.Click(ui.Window, ui.Submit);
+        var answer = Assert.Single(ui.Answers);
+        Assert.Equal(new[] { new QuestionAnswer(FirstQuestion, "PostgreSQL"), new QuestionAnswer(LanguageQuestion, "English") }, answer.Answers);
+        ui.Window.Close();
+    }
+
+    [AvaloniaFact]
+    public void Next_question_goes_to_the_next_unanswered_and_round_to_the_first()
+    {
+        var clock = new ManualClock();
+        var c = new ChatConversation();
+        var ui = Open(c, clock);
+        c.Apply(Asked("q1", ThreeSingle));
+        UiHelpers.Pump();
+        PastThePause(ui, clock);
+
+        UiHelpers.Click(ui.Window, ui.TabOf("Three"));                                 // answer only the third
+        ui.Option("C1").Focus(NavigationMethod.Tab);
+        ui.Press(Key.Space);
+        UiHelpers.Click(ui.Window, ui.TabOf("One"));                                   // back to the first, by its tab
+        Assert.Equal(0, ui.Tab);
+        ui.Option("A1").Focus(NavigationMethod.Tab);
+        ui.Press(Key.Space);
+        Assert.Contains("Next question", ui.Texts);
+        UiHelpers.Click(ui.Window, ui.Next);
+        Assert.Equal(1, ui.Tab);                                                       // the second, not the answered third
+
+        ui.Option("B1").Focus(NavigationMethod.Tab);
+        ui.Press(Key.Space);
+        UiHelpers.Click(ui.Window, ui.TabOf("Three"));                                 // the third, already answered
+        Assert.Equal(2, ui.Tab);
+        Assert.Contains("Submit answers", ui.Texts);
+        ui.Window.Close();
+    }
+
+    [AvaloniaFact]
+    public void Next_question_after_the_last_goes_round_to_the_first_without_an_answer()
+    {
+        var clock = new ManualClock();
+        var c = new ChatConversation();
+        var ui = Open(c, clock);
+        c.Apply(Asked("q1", ThreeSingle));
+        UiHelpers.Pump();
+        PastThePause(ui, clock);
+
+        UiHelpers.Click(ui.Window, ui.TabOf("Two"));                                   // answer the second and the third
+        ui.Option("B1").Focus(NavigationMethod.Tab);
+        ui.Press(Key.Space);
+        UiHelpers.Click(ui.Window, ui.TabOf("Three"));
+        ui.Option("C1").Focus(NavigationMethod.Tab);
+        ui.Press(Key.Space);
+        Assert.Equal(2, ui.Tab);
+        UiHelpers.Click(ui.Window, ui.Next);
+        Assert.Equal(0, ui.Tab);                                                       // round to the first, the only one left
+        Assert.Empty(ui.Answers);
+        ui.Window.Close();
+    }
+
+    [AvaloniaFact]
+    public void Enter_and_space_on_next_question_move_on()
+    {
+        var clock = new ManualClock();
+        var c = new ChatConversation();
+        var ui = Open(c, clock);
+        c.Apply(Asked("q1", ThreeSingle));
+        UiHelpers.Pump();
+        PastThePause(ui, clock);
+        ui.Option("A1").Focus(NavigationMethod.Tab);
+        ui.Press(Key.Space);
+
+        ui.Next.Focus(NavigationMethod.Tab);
+        ui.Press(Key.Enter);
+        Assert.Equal(1, ui.Tab);                                                       // the next without an answer
+        Assert.Empty(ui.Answers);
+
+        UiHelpers.Click(ui.Window, ui.TabOf("One"));
+        ui.Next.Focus(NavigationMethod.Tab);
+        UiHelpers.KeyDown(ui.Window, Key.Space);
+        Assert.Equal(0, ui.Tab);                                                       // Space acts as it comes up
+        UiHelpers.KeyUp(ui.Window, Key.Space);
+        Assert.Equal(1, ui.Tab);
+        Assert.Empty(ui.Answers);
+        ui.Window.Close();
+    }
+
+    [AvaloniaFact]
+    public void Enter_on_the_chosen_option_of_the_last_question_moves_on_while_one_is_unanswered()
+    {
+        var clock = new ManualClock();
+        var c = new ChatConversation();
+        var ui = Open(c, clock);
+        c.Apply(Asked("q1", TwoSingle));
+        UiHelpers.Pump();
+        PastThePause(ui, clock);
+
+        UiHelpers.Click(ui.Window, ui.TabOf("Language"));                              // straight to the second
+        ui.Option("English").Focus(NavigationMethod.Tab);
+        ui.Press(Key.Space);
+        ui.Press(Key.Enter);                                                           // Enter on the chosen option of the last question
+        Assert.Equal(0, ui.Tab);                                                       // on to the first, which has no answer
+        Assert.Empty(ui.Answers);
+        ui.Window.Close();
+    }
+
+    [AvaloniaFact]
+    public void Enter_on_the_last_checked_box_of_an_answered_multiple_choice_presses_the_button()
+    {
+        var clock = new ManualClock();
+        var c = new ChatConversation();
+        var ui = Open(c, clock);
+        c.Apply(Asked("q1"));
+        UiHelpers.Pump();
+        PastThePause(ui, clock);
+        ui.Press(Key.Space);                                                           // PostgreSQL
+        ui.Press(Key.Right);
+        ui.Press(Key.Space);                                                           // Unit tests, the first of the list
+        ui.Press(Key.Down);
+        ui.Press(Key.Space);                                                           // Lint, the second: the last checked in the list
+        Assert.Contains("Submit answers", ui.Texts);
+
+        ui.Option("Unit tests").Focus(NavigationMethod.Tab);
+        ui.Press(Key.Enter);                                                           // not the last: unchecks, as it did
+        Assert.Equal(new[] { "Lint" }, ui.Draft.Chosen(1));
+        Assert.Empty(ui.Answers);
+        ui.Press(Key.Space);                                                           // checked again; Lint is still the last
+        Assert.Equal(2, ui.Draft.Chosen(1).Count);
+        Assert.Empty(ui.Answers);
+
+        ui.Option("Lint").Focus(NavigationMethod.Tab);
+        ui.Press(Key.Enter);                                                           // the last checked: what the button does
+        var answer = Assert.Single(ui.Answers);
+        Assert.Equal(PermissionDecision.Allow, answer.Decision);
+        Assert.Equal(2, answer.Answers[1].Answer.Split(',').Length);                   // and it unchecked nothing
+        ui.Window.Close();
+    }
+
+    [AvaloniaFact]
+    public void Enter_on_any_checked_box_goes_on_while_next_question_is_ready()
+    {
+        var clock = new ManualClock();
+        var c = new ChatConversation();
+        var ui = Open(c, clock);
+        c.Apply(Asked("q1"));
+        UiHelpers.Pump();
+        PastThePause(ui, clock);
+        ui.Press(Key.Right);                                                           // the multiple choice, the first question unanswered
+        ui.Press(Key.Space);                                                           // Unit tests
+        ui.Press(Key.Down);
+        ui.Press(Key.Space);                                                           // Lint
+        Assert.Contains("Next question", ui.Texts);
+        Assert.True(ui.Next.IsEnabled);
+
+        ui.Option("Unit tests").Focus(NavigationMethod.Tab);
+        ui.Press(Key.Enter);                                                           // any checked box leaves Enter to the button
+        Assert.Equal(0, ui.Tab);
+        Assert.Equal(2, ui.Draft.Chosen(1).Count);                                     // and none is unchecked
+        Assert.Empty(ui.Answers);
+        ui.Window.Close();
+    }
+
+    [AvaloniaFact]
+    public void The_hint_says_enter_only_on_the_button_or_a_chosen_option()
+    {
+        var now = new DateTimeOffset(2026, 12, 5, 10, 0, 0, TimeSpan.Zero);
+        var clock = new ManualClock();
+        var c = new ChatConversation { Clock = () => now };
+        var ui = Open(c, clock);
+        c.Apply(Asked("q1", TwoSingle));
+        UiHelpers.Pump();
+        PastThePause(ui, clock);
+        const string esc = "Esc to cancel";
+        const string cont = "Enter to continue · Esc to cancel";
+        const string submit = "Enter to submit · Esc to cancel";
+
+        ui.Option("PostgreSQL").Focus(NavigationMethod.Tab);
+        Assert.Contains(esc, ui.Texts);                                                // an option not chosen
+        ui.Press(Key.Space);
+        Assert.Contains(cont, ui.Texts);                                               // chosen, and the button says "Next question"
+        ui.Option("SQLite").Focus(NavigationMethod.Tab);
+        Assert.Contains(esc, ui.Texts);                                                // another one, not chosen
+        Assert.DoesNotContain(cont, ui.Texts);
+        ui.Next.Focus(NavigationMethod.Tab);
+        Assert.Contains(cont, ui.Texts);                                               // the button
+        ui.TabOf("Language").Focus(NavigationMethod.Tab);
+        Assert.Contains(esc, ui.Texts);                                                // a tab
+
+        UiHelpers.Click(ui.Window, ui.TabOf("Language"));
+        ui.Option("English").Focus(NavigationMethod.Tab);
+        Assert.Contains(esc, ui.Texts);
+        ui.Press(Key.Space);                                                           // every question answered
+        Assert.Contains(submit, ui.Texts);                                             // on the chosen option of the last question
+        ui.Submit.Focus(NavigationMethod.Tab);
+        Assert.Contains(submit, ui.Texts);                                             // and on the button
+        ui.Fold.Focus(NavigationMethod.Tab);
+        Assert.Contains(esc, ui.Texts);
+
+        // a send held for the typing keeps its own hint
+        var input = UiHelpers.Input(ui.View);
+        input.Focus();
+        UiHelpers.Type(ui.Window, "half a thought");
+        now = now.AddMilliseconds(500);
+        ui.Submit.Focus(NavigationMethod.Tab);
+        ui.Press(Key.Enter);
+        Assert.Contains("Pause typing, then answer", ui.Texts);
+        Assert.DoesNotContain(submit, ui.Texts);
         ui.Window.Close();
     }
 }

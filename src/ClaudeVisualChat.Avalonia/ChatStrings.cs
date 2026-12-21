@@ -240,11 +240,14 @@ public sealed record ChatStrings
         WaitingForPermission = "Aguardando permissão…",
         WaitingForAnswer = "Aguardando a sua resposta…",
         QuestionSubmit = "Enviar respostas",
+        QuestionNext = "Próxima pergunta",
+        QuestionHintContinue = "Enter para continuar · Esc para cancelar",
+        QuestionHintSubmit = "Enter para enviar · Esc para cancelar",
         QuestionOther = "Outra",
         QuestionTypeYourAnswer = "Digite a sua resposta…",
         QuestionNoPreview = "Sem prévia para esta opção",
         QuestionPauseTyping = "Pare de digitar e depois responda",
-        QuestionClose = "Fechar",
+        QuestionClose = "Cancelar",
         QuestionNoQuestions = "Nenhuma pergunta recebida",
         QuestionAnswerNeeded = "Responda antes de continuar",
         QuestionPreview = "Prévia: {0}",
@@ -1242,6 +1245,15 @@ public sealed record ChatStrings
     /// <summary>The question card's button, under the questions: it sends every answer at once.</summary>
     public string QuestionSubmit { get; init; } = "Submit answers";
 
+    /// <summary>The same button while a question still has no answer: it moves on to the next question without one.</summary>
+    public string QuestionNext { get; init; } = "Next question";
+
+    /// <summary>The hint under the button when Enter, on the button or on a chosen option, moves on to the next question.</summary>
+    public string QuestionHintContinue { get; init; } = "Enter to continue · Esc to cancel";
+
+    /// <summary>The hint under the button when Enter, on the button or on a chosen option, sends the answers.</summary>
+    public string QuestionHintSubmit { get; init; } = "Enter to submit · Esc to cancel";
+
     /// <summary>The question card's last option of each question, which opens a field for an answer in the user's words.</summary>
     public string QuestionOther { get; init; } = "Other";
 
@@ -1255,7 +1267,7 @@ public sealed record ChatStrings
     public string QuestionPauseTyping { get; init; } = "Pause typing, then answer";
 
     /// <summary>The name and tooltip of the × in the question card's bar of tabs, which declines to answer.</summary>
-    public string QuestionClose { get; init; } = "Close";
+    public string QuestionClose { get; init; } = "Cancel";
 
     /// <summary>
     /// The question card of a request whose questions cannot be read, or that came with its answers already: it can only be
