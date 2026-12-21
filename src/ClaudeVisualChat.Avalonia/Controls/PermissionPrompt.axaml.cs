@@ -467,8 +467,11 @@ internal partial class PermissionPrompt : UserControl
     private void OnPreviewKeyDown(object? sender, KeyEventArgs e)
     {
         if (ImeKeys.IsComposing(e)) return; // the input method's key is no answer key held down
-        if (_request == null || e.KeyModifiers != KeyModifiers.None) return;
-        var digit = !_folded && OptionOf(e.Key) != 0; // folded, the digits are the page's
+        if (_request == null) return;
+        // the question card's digits also count by the physical key (an AZERTY "&"), with Shift alone when the key types a digit
+        var cardDigit = ShowsQuestion && QuestionCard.DigitOf(e) != 0;
+        if (e.KeyModifiers != KeyModifiers.None && !cardDigit) return;
+        var digit = !_folded && (OptionOf(e.Key) != 0 || cardDigit); // folded, the digits are the page's
         if (digit && (InDenyField || Questions.InTextField)) return; // text in a field, free to repeat
         if (digit || e.Key == Key.Enter) _heldKey = e.Key; // Enter clicks the focused option
     }

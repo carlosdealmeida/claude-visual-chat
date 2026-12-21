@@ -132,6 +132,12 @@ internal sealed partial class QuestionCard
             else KeyboardSubmit();
             return;
         }
+        if (DigitOf(e) is > 0 and var digit)
+        {
+            e.Handled = true; // a handled key types no character
+            if (shown) ChooseByKey(digit);
+            return;
+        }
         if (!plain) return;
         // the arrows on an option or in the bar of tabs; on "Submit answers" they do nothing
         var arrows = shown && (row >= 0 || _bar.IsKeyboardFocusWithin) && _draft != null;
@@ -145,19 +151,19 @@ internal sealed partial class QuestionCard
                 e.Handled = true;
                 ChangeQuestion(e.Key == Key.Right ? 1 : -1);
                 break;
-            case var _ when DigitOf(e) is > 0 and var digit:
-                e.Handled = true; // a handled key types no character
-                if (shown) ChooseByKey(digit);
-                break;
         }
     }
 
     /// <summary>
     /// The number a key stands for, 1 to 9; 0 for any other key. The digits of the number row and of the numeric keypad by their key; a
-    /// key that is no digit (the "&amp;" of the number row's first key on an AZERTY layout) by its physical place in that row.
+    /// key that is no digit (the "&amp;" of the number row's first key on an AZERTY layout) by its physical place in that row. No
+    /// modifier counts, except Shift alone when the key types a digit (the AZERTY's Shift+"&amp;" types "1"; Shift+1 of a QWERTY types "!").
     /// </summary>
-    private static int DigitOf(KeyEventArgs e)
+    internal static int DigitOf(KeyEventArgs e)
     {
+        if (e.KeyModifiers == KeyModifiers.Shift)
+            return e.KeySymbol is { Length: 1 } symbol && symbol[0] >= '1' && symbol[0] <= '9' ? symbol[0] - '0' : 0;
+        if (e.KeyModifiers != KeyModifiers.None) return 0;
         if (e.Key >= Key.D0 && e.Key <= Key.D9) return e.Key - Key.D0;
         if (e.Key >= Key.NumPad0 && e.Key <= Key.NumPad9) return e.Key - Key.NumPad0;
         if (e.PhysicalKey >= PhysicalKey.Digit1 && e.PhysicalKey <= PhysicalKey.Digit9) return e.PhysicalKey - PhysicalKey.Digit0;

@@ -18,8 +18,8 @@ namespace ClaudeVisualChat.Controls;
 /// The card of a question (an <c>AskUserQuestion</c> request), in the permission card's frame (<see cref="PermissionPrompt"/>), as the
 /// extension draws it: a tab for each question (its header), the question on view with its options (a radio button each for a
 /// single choice, a check box each for a multiple one) and "Other" last, whose field takes an answer in the user's words; then
-/// "Submit answers" and "Esc to cancel"; the options take the keys 1 to 9. The bar of tabs also has "+N waiting", the fold button and a × that declines. What the
-/// user chose lives in a <see cref="QuestionDraft"/>, one for each request: a request whose questions cannot be read, or that came
+/// "Submit answers" and "Esc to cancel"; the options take the keys 1 to 9. The bar of tabs also has "+N waiting", the fold button
+/// and a × that declines. What the user chose lives in a <see cref="QuestionDraft"/>, one for each request: a request whose questions cannot be read, or that came
 /// with its answers, has none, says "No questions provided" and can only be declined. The frame keeps what it does for any request
 /// (the fold, the pause before an answer counts, the clock and its timer, the wait for the typing in the reply box, the count of the
 /// queue, Esc) and sends the two answers the card raises. The keys, the guard for the typing and where the keyboard goes are in

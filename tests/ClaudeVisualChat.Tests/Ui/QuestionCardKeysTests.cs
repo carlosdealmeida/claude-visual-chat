@@ -377,11 +377,16 @@ public class QuestionCardKeysTests
         .Where(t => t.Classes.Contains("ClaudeChatQuestionKey")).ToList();
 
     /// <summary>The key of the number row that types "&amp;" on an AZERTY layout: no digit for its key, the first place for its physical key.</summary>
-    private static void PressAzertyOne(Opened ui, RawInputModifiers modifiers = RawInputModifiers.None)
+    private static void PressAzertyOne(Opened ui, RawInputModifiers modifiers = RawInputModifiers.None, string symbol = "&")
     {
-        ui.Window.KeyPress(Key.None, modifiers, PhysicalKey.Digit1, "&");
+        AzertyDown(ui, modifiers, symbol);
+        ui.Window.KeyRelease(Key.None, modifiers, PhysicalKey.Digit1, symbol);
         UiHelpers.Pump();
-        ui.Window.KeyRelease(Key.None, modifiers, PhysicalKey.Digit1, "&");
+    }
+
+    private static void AzertyDown(Opened ui, RawInputModifiers modifiers = RawInputModifiers.None, string symbol = "&")
+    {
+        ui.Window.KeyPress(Key.None, modifiers, PhysicalKey.Digit1, symbol);
         UiHelpers.Pump();
     }
 
@@ -472,7 +477,7 @@ public class QuestionCardKeysTests
         Assert.Empty(unhandled);
         Assert.Empty(ui.Answers);
 
-        PressAzertyOne(ui, RawInputModifiers.Shift);                                   // Shift+& types "1": a character, not a choice
+        PressAzertyOne(ui, RawInputModifiers.Shift);                                   // Shift with a symbol that is no digit: nothing
         ui.Press(Key.Down);
         ui.Press(Key.Space);
         Assert.Equal(new[] { "SQLite" }, ui.Draft.Chosen(0));
@@ -493,13 +498,16 @@ public class QuestionCardKeysTests
 
         foreach (var modifiers in new[]
                  {
-                     RawInputModifiers.Shift, RawInputModifiers.Control, RawInputModifiers.Control | RawInputModifiers.Alt,
-                     RawInputModifiers.Alt, RawInputModifiers.Meta,
+                     RawInputModifiers.Control, RawInputModifiers.Control | RawInputModifiers.Alt, RawInputModifiers.Alt,
+                     RawInputModifiers.Meta, RawInputModifiers.Shift | RawInputModifiers.Control,
                  })
         {
             ui.Press(Key.D1, modifiers);
             ui.Press(Key.D3, modifiers);
+            PressAzertyOne(ui, modifiers, "1");                                        // even where the key types a digit
         }
+        ui.Press(Key.D1, RawInputModifiers.Shift);                                     // Shift+1 of a QWERTY types "!": no choice
+        ui.Press(Key.D3, RawInputModifiers.Shift);
 
         Assert.Empty(ui.Draft.Chosen(0));
         Assert.False(ui.Draft.OtherChosen(0));
@@ -546,6 +554,46 @@ public class QuestionCardKeysTests
         Assert.False(ui.Draft.OtherChosen(0));
         Assert.Empty(unhandled);                                                       // taken all the same
         Assert.Empty(ui.Answers);
+        ui.Window.Close();
+    }
+
+    [AvaloniaFact]
+    public void Shift_with_a_digit_symbol_chooses_on_azerty()
+    {
+        var clock = new ManualClock();
+        var c = new ChatConversation();
+        var ui = Open(c, clock);
+        c.Apply(Asked("q1", OneQuestion));
+        UiHelpers.Pump();
+        var unhandled = UiHelpers.UnhandledKeys(ui.Window);
+        PastThePause(ui, clock);
+
+        PressAzertyOne(ui, RawInputModifiers.Shift, "2");                              // Shift+é types "2" on an AZERTY: it is the second key
+        Assert.Equal(new[] { "SQLite" }, ui.Draft.Chosen(0));
+        Assert.Empty(unhandled);
+        Assert.Empty(ui.Answers);
+        ui.Window.Close();
+    }
+
+    [AvaloniaFact]
+    public void A_held_physical_key_chooses_once()
+    {
+        var clock = new ManualClock();
+        var c = new ChatConversation();
+        var ui = Open(c, clock);
+        c.Apply(Asked("q1"));
+        UiHelpers.Pump();
+        PastThePause(ui, clock);
+        ui.Press(Key.Right);                                                           // the multiple choice
+
+        AzertyDown(ui);                                                                // "&" held on the first check box
+        AzertyDown(ui);
+        AzertyDown(ui);
+        Assert.Equal(new[] { "Unit tests" }, ui.Draft.Chosen(1));
+        ui.Window.KeyRelease(Key.None, RawInputModifiers.None, PhysicalKey.Digit1, "&");
+        UiHelpers.Pump();
+        PressAzertyOne(ui);                                                            // pressed again: unticked
+        Assert.Empty(ui.Draft.Chosen(1));
         ui.Window.Close();
     }
 
@@ -919,7 +967,7 @@ public class QuestionCardKeysTests
     {
         var clock = new ManualClock();
         var c = new ChatConversation();
-        c.Apply(Asked("q1", OneQuestion));
+        c.Apply(Asked("q1"));
         c.Apply(Bash("r2", "ls"));
         c.Apply(Asked("q3", OneQuestion));
         c.Apply(Bash("r4", "pwd"));
@@ -928,20 +976,33 @@ public class QuestionCardKeysTests
         var ui = Open(c, clock);
         UiHelpers.Pump();
 
-        // Enter on the chosen option sends the question (the keys 1 to 9 only choose, so "1" no longer sends it), and its repeat does
-        // not answer the request that comes next (the permission card's own digits and their repeat are in PermissionPromptTests)
+        // a digit held on a check box ticks it once; pressed again it unticks it
         PastThePause(ui, clock);
-        ui.Press(Key.Space);                                                           // PostgreSQL
-        UiHelpers.KeyDown(ui.Window, Key.Enter);
+        ui.Press(Key.Right);                                                           // the multiple choice
+        UiHelpers.KeyDown(ui.Window, Key.D2);
+        UiHelpers.KeyDown(ui.Window, Key.D2);                                          // held: the keyboard repeats it
+        UiHelpers.KeyDown(ui.Window, Key.D2);
+        Assert.Equal(new[] { "Lint" }, ui.Draft.Chosen(1));
+        UiHelpers.KeyUp(ui.Window, Key.D2);
+        UiHelpers.Press(ui.Window, Key.D2);                                            // pressed again: unticked
+        Assert.Empty(ui.Draft.Chosen(1));
+        ui.Press(Key.Escape);                                                          // the question is declined
         Assert.Equal("q1", Assert.Single(ui.Answers).Request.RequestId);
+
+        // the permission card's "1" held answers once, and its repeat does not choose on the question that comes next
         PastThePause(ui, clock);
         Assert.Equal("r2", ui.Prompt.Request!.RequestId);
-        UiHelpers.KeyDown(ui.Window, Key.Enter);                                       // held: the keyboard repeats it
-        UiHelpers.KeyDown(ui.Window, Key.Enter);
-        Assert.Single(ui.Answers);
-        UiHelpers.KeyUp(ui.Window, Key.Enter);
-        UiHelpers.Press(ui.Window, Key.Enter);                                         // pressed again: an answer
+        UiHelpers.KeyDown(ui.Window, Key.D1);
         Assert.Equal("r2", ui.Answers[1].Request.RequestId);
+        PastThePause(ui, clock);
+        Assert.Equal("q3", ui.Prompt.Request!.RequestId);
+        UiHelpers.KeyDown(ui.Window, Key.D1);                                          // held: the keyboard repeats it
+        UiHelpers.KeyDown(ui.Window, Key.D1);
+        Assert.Equal(2, ui.Answers.Count);
+        Assert.Empty(ui.Draft.Chosen(0));
+        UiHelpers.KeyUp(ui.Window, Key.D1);
+        UiHelpers.Press(ui.Window, Key.D1);                                            // pressed again: it chooses
+        Assert.Equal(new[] { "PostgreSQL" }, ui.Draft.Chosen(0));
 
         // Enter on the chosen option of the last question, the same way
         PastThePause(ui, clock);

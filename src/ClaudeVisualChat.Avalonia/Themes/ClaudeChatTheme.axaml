@@ -2208,7 +2208,7 @@
   </Style>
 
   <!-- ===== the question card (an AskUserQuestion request), in the frame of the permission card, as the extension 2.1.332 draws it:
-       a bar of tabs, the question and its options, which scroll, "1 Submit answers" and "Esc to cancel" ===== -->
+       a bar of tabs, the question and its options, which scroll, "Submit answers" and "Esc to cancel" ===== -->
 
   <!-- the bar: 4 px over and under the tabs, 4 px into the frame's padding at the top, 12 px over the question (folded, the bar is
        all that is left, and it takes 4 px of the padding under it too); 10 px between the tabs, and before the fold button and the ×.
@@ -2522,7 +2522,7 @@
     <Setter Property="FontSize" Value="{DynamicResource ClaudeChat.QuestionSmallFontSize}" />
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
-  <!-- "1 Submit answers": an option across the card, 8 px under the questions, in the accent and bold, as the extension draws the
+  <!-- "Submit answers": an option across the card, 8 px under the questions, in the accent and bold, as the extension draws the
        card's answer; at 50 % while it cannot send (an answer missing, or the half second after the card came) -->
   <Style Selector="controls|QuestionCard Button.ClaudeChatOption.primary">
     <Setter Property="Background" Value="{DynamicResource ClaudeChat.AccentFill}" />
