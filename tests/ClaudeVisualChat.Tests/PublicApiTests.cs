@@ -11,6 +11,19 @@ namespace ClaudeVisualChat.Tests;
 /// <summary>Names of the public API, fixed before the first release: renaming later breaks the apps that use it.</summary>
 public class PublicApiTests
 {
+    /// <summary>The values of ToolStatus in 0.13.0 stay as they were, and Stopped comes last: a host may store the numbers.</summary>
+    [Fact]
+    public void ToolStatus_keeps_its_0_13_0_values_and_Stopped_comes_last()
+    {
+        Assert.Equal(0, (int)ToolStatus.Running);
+        Assert.Equal(1, (int)ToolStatus.Succeeded);
+        Assert.Equal(2, (int)ToolStatus.Failed);
+        Assert.Equal(3, (int)ToolStatus.Rejected);
+        Assert.Equal(4, (int)ToolStatus.Stopped);
+        Assert.Equal(ToolStatus.Stopped, Enum.GetValues(typeof(ToolStatus)).Cast<ToolStatus>().Max());
+        Assert.Equal(5, Enum.GetValues(typeof(ToolStatus)).Length);
+    }
+
     private static readonly Assembly Library = typeof(ChatConversation).Assembly;
 
     /// <summary>The ClaudeCliProtocol package, which holds the events, the content blocks, the readers and the catalog types since 0.12.0.</summary>

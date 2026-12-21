@@ -584,7 +584,7 @@ resposta, o botão diz "Próxima pergunta" e leva à próxima pergunta sem respo
 já respondida). O Esc e o x ("Cancelar") recusam. As teclas: ↑ e ↓ percorrem as opções e "Outra", ← e → trocam a pergunta,
 Espaço e Enter escolhem, e os dígitos 1 a 9 (a fileira de dígitos, o teclado numérico e a tecla física quando o layout digita
 outro caractere, como no AZERTY; o Shift sozinho vale quando a tecla digita um algarismo, o Ctrl, o Alt e o AltGr não)
-escolhem a opção daquele número e não enviam nada. No desktop, uma marca com o número fica à direita de cada rótulo; a
+escolhem a opção daquele número e não enviam nada. No desktop, uma marca com o número fica à direita de cada rótulo, e só aparece com o teclado nas opções do cartão (não na "Outra", não com o foco fora do cartão); a
 décima opção, e a "Outra" quando o número dela passaria de 9, ficam sem tecla e sem marca, e o layout de toque não tem
 marcas. Um dígito segurado age uma vez. Com o botão ativo, o Enter em qualquer opção escolhida (uma caixa de seleção e a
 "Outra" também) faz na hora o que o botão faz, passando para a próxima pergunta sem resposta ou enviando, e depois de uma
@@ -655,8 +655,8 @@ Grep e as ferramentas da web com uma linha que abre a saída, Agent com o prompt
 - **`ToolCallItem` traz mais:** `FullResultText` (o resultado inteiro, no máximo `ToolPresentation.MaxKeptResultChars`
   caracteres; num comando, como a linha dele o mostra), `RejectionReason` (o que a pessoa escreveu ao recusar a chamada),
   `IsOutputExpanded` e `IsInputExpanded` (se uma caixa está aberta por inteiro) e `ResultImages`. Uma chamada recusada
-  mostra a bolinha vermelha e, num Edit, num Write ou num comando, uma linha "Motivo:"; não há mais o rótulo "Recusado". Uma chamada que o claude pulou depois de uma pergunta na mesma resposta
-  (`non_execution_kind` `cancelled` ou `interrupted`) diz "Parado" (`ChatStrings.ToolStopped`), sem bolinha vermelha e sem
+  mostra a bolinha vermelha e, num Edit, num Write ou num comando, uma linha "Motivo:"; não há mais o rótulo "Recusado". Uma chamada de ferramenta que o CLI não executou (`non_execution_kind` `cancelled` ou `interrupted`:
+  pulada porque o turno parou numa pergunta, ou interrompida) diz "Parado" (`ChatStrings.ToolStopped`), sem bolinha vermelha e sem
   texto entre colchetes, ao vivo e ao reabrir a sessão; uma edição de notebook diz só "Parado".
 - **Uma captura de tela do Claude in Chrome** (a ação `computer`) aparece como miniatura, que abre a prévia de imagem,
   só quando o `content` do resultado traz um bloco de imagem; um relay que repassa só texto mostra "Ação concluída". Os

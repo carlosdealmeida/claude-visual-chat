@@ -22,11 +22,19 @@ All notable changes to this project are written here. The format follows
 
 ### Changed
 
-- **"1" on the question card chooses the first option and no longer sends.** "Submit answers" and Enter send.
+- **The digits 1 to 9 on the question card choose the option they number.** "1" no longer sends the answers; "Submit
+  answers" and Enter send.
+- **The button reads "Next question" while another question has no answer**, and then goes to it instead of sending.
+- **With the button active, Enter on a chosen option does what the button does, at once.** Before, a single choice moved
+  on only after the pause of 300 ms, and Enter on a checked box unchecked it.
+- **The hint under the card says "Enter to continue · Esc to cancel" or "Enter to submit · Esc to cancel"** where Enter
+  does that; it was only "Esc to cancel".
+- **The key marks show only while the keyboard is on the card's options**: not in "Other", not with the focus outside the
+  card, and not on touch.
 - **The x of the question card is called "Cancel"** (`ChatStrings.QuestionClose`, the same property).
-- **A tool call the claude skipped after a question in the same reply** (`non_execution_kind` `cancelled` or
-  `interrupted`) reads "Stopped", with no red dot and no bracketed text, live and when the session is reopened; it was a
-  failure before. A notebook edit says only "Stopped".
+- **A tool call the CLI did not run** (`non_execution_kind` or `toolDenialKind` `cancelled` or `interrupted`: skipped
+  because the turn paused at a question, or interrupted) reads "Stopped", with no red dot and no bracketed text, live and
+  when the session is reopened; it was a failure before. A notebook edit says only "Stopped".
 - **The typed answer of the question card goes out with `\n`** where a paste brought `\r\n` or `\r`.
 
 ## [0.13.0] - 2026-12-05

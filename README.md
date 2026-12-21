@@ -577,7 +577,8 @@ to one already answered). Esc and the x ("Cancel") decline instead. The keys: â†
 and â†’ change the question, Space and Enter choose, and the digits 1 to 9 (the row of digits, the numeric keypad, and the
 physical key where the layout types something else, as on AZERTY; Shift alone counts when the key types a digit, Ctrl, Alt
 and AltGr do not) choose the option of that number and send nothing. A mark with the number sits at the right of each
-label on the desktop; the tenth option, and "Other" when its number would pass 9, have no key and no mark, and the touch
+label on the desktop, and shows only while the keyboard is on the card's options (not in "Other", not with the focus
+outside the card); the tenth option, and "Other" when its number would pass 9, have no key and no mark, and the touch
 layout has no marks. A digit held down acts once. With the button active, Enter on any chosen option (a check box and
 "Other" too) does what the button does at once, moving on to the next question without an answer or sending, and after a
 "Next question" from the keyboard the focus lands on the options of the new question. The hint under the button says
@@ -647,8 +648,8 @@ may want to know:
 - **`ToolCallItem` carries more:** `FullResultText` (the whole result, at most `ToolPresentation.MaxKeptResultChars`
   characters; for a command, as its row shows it), `RejectionReason` (what the person typed when refusing the call),
   `IsOutputExpanded` and `IsInputExpanded` (whether a box is open whole) and `ResultImages`. A refused call shows a red dot
-  and, for an Edit, a Write or a command, a "Reason:" line; there is no "Rejected" label any more. A call that the claude skipped after a question in the same reply
-  (`non_execution_kind` `cancelled` or `interrupted`) reads "Stopped" (`ChatStrings.ToolStopped`), with no red dot and no
+  and, for an Edit, a Write or a command, a "Reason:" line; there is no "Rejected" label any more. A tool call the CLI did not run (`non_execution_kind` `cancelled` or `interrupted`:
+  skipped because the turn paused at a question, or interrupted) reads "Stopped" (`ChatStrings.ToolStopped`), with no red dot and no
   bracketed text, live and when the session is reopened; a notebook edit says only "Stopped".
 - **A screenshot of Claude in Chrome** (the `computer` action) shows as a thumbnail, which opens the image preview, only
   when the result's `content` carries an image block; a relay that forwards only text shows "Action completed". The

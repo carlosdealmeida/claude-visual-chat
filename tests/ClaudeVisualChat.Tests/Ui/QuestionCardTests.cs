@@ -921,10 +921,11 @@ public class QuestionCardTests
     [AvaloniaFact]
     public void The_permission_card_keys_do_not_answer_a_question()
     {
+        var clock = new ManualClock();                                                  // the clock stands still between the keys, so no advance of 300 ms comes due
         var c = new ChatConversation();
         c.Apply(new PermissionRequested("r1", "Bash", "Bash", null, "tool-r1", J("{\"command\":\"ls\"}"), null));
         c.Apply(Asked("q1"));
-        var ui = Open(c);
+        var ui = Open(c, clock);
         UiHelpers.Pump();
         var yes = UiHelpers.ButtonWithText(ui.Prompt, "Yes");
         yes.Focus();
@@ -932,6 +933,8 @@ public class QuestionCardTests
         UiHelpers.Pump();
         Assert.True(ui.Prompt.ShowsQuestion);
         Assert.Same(ui.Option("PostgreSQL"), UiHelpers.Focused(ui.Window));            // the keyboard leaves the hidden "Yes" for the card
+        clock.Advance(500);                                                            // the pause after the card came is over
+        ui.Prompt.Tick();
         ui.Answers.Clear();
 
         // the digits of the permission card answer nothing: here they choose the options they number, and none sends; Enter chooses the option it is on

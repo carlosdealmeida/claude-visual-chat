@@ -7,7 +7,7 @@ namespace ClaudeVisualChat.Controls;
 
 /// <summary>
 /// The question card in the touch layout (the frame's <c>:touch</c>, ClaudeChatTouch.axaml), with what that layout does to the
-/// permission card: targets of 48 px, "Submit answers" its first answer (the accent, no "1"), no "Esc to cancel", no fold (the
+/// permission card: targets of 48 px, the button its first answer ("Submit answers", or "Next question" while another question has none; the accent, no "1"), no "Esc to cancel", no fold (the
 /// button hides; the × declines), and the frame's pause of 300 ms with no wait for the typing. The preview shows the option tapped
 /// last: a finger resting on an option, or coming down on it to scroll the list, moves nothing. Once "Other"'s field has the keyboard,
 /// the list scrolls to keep it in sight, after the layout pass, and again as the on-screen keyboard makes the view lower. A change of
