@@ -3,6 +3,32 @@
 All notable changes to this project are written here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.14.0] - Unreleased
+
+### Added
+
+- **The keys 1 to 9 on the question card.** Each option of the question on view takes the key of its number: the row of
+  digits, the numeric keypad, and the physical key where the layout types something else (the "&" of AZERTY). Shift alone
+  counts when the key types a digit; Ctrl, Alt and AltGr do not. The number shows as a mark at the right of the label (the
+  touch layout has none); the tenth option, and "Other" when its number would pass 9, have no key. A digit held down acts
+  once, and a digit typed in the field of "Other" is still text.
+- **"Next question".** While another question than the one on view has no answer, the button says "Next question" and goes
+  to the next question without an answer, never to one already answered. With the button active, Enter on any chosen option
+  does what the button does at once, and after "Next question" from the keyboard the focus lands on the options of the new
+  question. The hint under the button says "Enter to continue · Esc to cancel" or "Enter to submit · Esc to cancel".
+- **`ToolStatus.Stopped`**, at the end of the enum, and the strings `ChatStrings.ToolStopped`, `QuestionNext`,
+  `QuestionHintContinue` and `QuestionHintSubmit`.
+- A recording, `question-sibling-after`, a question with a tool call beside it that the claude skips; the sample plays it.
+
+### Changed
+
+- **"1" on the question card chooses the first option and no longer sends.** "Submit answers" and Enter send.
+- **The x of the question card is called "Cancel"** (`ChatStrings.QuestionClose`, the same property).
+- **A tool call the claude skipped after a question in the same reply** (`non_execution_kind` `cancelled` or
+  `interrupted`) reads "Stopped", with no red dot and no bracketed text, live and when the session is reopened; it was a
+  failure before. A notebook edit says only "Stopped".
+- **The typed answer of the question card goes out with `\n`** where a paste brought `\r\n` or `\r`.
+
 ## [0.13.0] - 2026-12-05
 
 ### Added

@@ -579,10 +579,18 @@ opções, e espera as respostas. O layout de desktop o desenha como um cartão p
 mesma pausa antes de uma resposta valer, o mesmo botão de dobrar, a mesma espera enquanto a pessoa digita na caixa de
 mensagem). Há uma aba para cada pergunta, com o cabeçalho curto dela; a pergunta à vista tem um botão de opção para cada
 alternativa (uma caixa de seleção para cada, quando mais de uma pode ser escolhida) e "Outra" por último, cujo campo
-recebe uma resposta com as palavras da própria pessoa. Quando toda pergunta tem resposta, "Enviar respostas" as manda; o
-Esc e o x recusam. As teclas: ↑ e ↓ percorrem as opções e "Outra", ← e → trocam a pergunta, Espaço e Enter escolhem, o
-Enter na opção já escolhida de uma escolha única passa para a pergunta seguinte (e envia, na última), e o "1" envia. No
-campo de "Outra", o Enter passa adiante e o Shift+Enter quebra a linha. Um clique numa escolha única passa adiante sozinho
+recebe uma resposta com as palavras da própria pessoa. Quando toda pergunta tem resposta, "Enviar respostas" as manda; enquanto outra pergunta que não a à vista está sem
+resposta, o botão diz "Próxima pergunta" e leva à próxima pergunta sem resposta (dando a volta até a primeira, nunca a uma
+já respondida). O Esc e o x ("Cancelar") recusam. As teclas: ↑ e ↓ percorrem as opções e "Outra", ← e → trocam a pergunta,
+Espaço e Enter escolhem, e os dígitos 1 a 9 (a fileira de dígitos, o teclado numérico e a tecla física quando o layout digita
+outro caractere, como no AZERTY; o Shift sozinho vale quando a tecla digita um algarismo, o Ctrl, o Alt e o AltGr não)
+escolhem a opção daquele número e não enviam nada. No desktop, uma marca com o número fica à direita de cada rótulo; a
+décima opção, e a "Outra" quando o número dela passaria de 9, ficam sem tecla e sem marca, e o layout de toque não tem
+marcas. Um dígito segurado age uma vez. Com o botão ativo, o Enter em qualquer opção escolhida (uma caixa de seleção e a
+"Outra" também) faz na hora o que o botão faz, passando para a próxima pergunta sem resposta ou enviando, e depois de uma
+"Próxima pergunta" pelo teclado o foco vai para as opções da pergunta nova. A dica sob o botão diz "Enter para continuar ·
+Esc para cancelar" ou "Enter para enviar · Esc para cancelar" onde o Enter faz isso, e "Esc para cancelar" onde não faz. No
+campo de "Outra", o Enter passa adiante e o Shift+Enter quebra a linha; a resposta digitada sai só com quebras de linha `\n`, também quando a colagem trouxe `\r\n`. Um clique numa escolha única passa adiante sozinho
 um instante depois. Uma opção que vem com prévia a mostra ao lado das opções (embaixo delas numa view estreita) enquanto
 está realçada, na hora para o teclado e, para o mouse, depois que ele pousa na opção. O layout de toque tem o mesmo
 cartão, feito para o dedo: as abas rolam numa faixa, e só um toque decide para onde o teclado vai. Um pedido sem perguntas
@@ -647,7 +655,9 @@ Grep e as ferramentas da web com uma linha que abre a saída, Agent com o prompt
 - **`ToolCallItem` traz mais:** `FullResultText` (o resultado inteiro, no máximo `ToolPresentation.MaxKeptResultChars`
   caracteres; num comando, como a linha dele o mostra), `RejectionReason` (o que a pessoa escreveu ao recusar a chamada),
   `IsOutputExpanded` e `IsInputExpanded` (se uma caixa está aberta por inteiro) e `ResultImages`. Uma chamada recusada
-  mostra a bolinha vermelha e, num Edit, num Write ou num comando, uma linha "Motivo:"; não há mais o rótulo "Recusado".
+  mostra a bolinha vermelha e, num Edit, num Write ou num comando, uma linha "Motivo:"; não há mais o rótulo "Recusado". Uma chamada que o claude pulou depois de uma pergunta na mesma resposta
+  (`non_execution_kind` `cancelled` ou `interrupted`) diz "Parado" (`ChatStrings.ToolStopped`), sem bolinha vermelha e sem
+  texto entre colchetes, ao vivo e ao reabrir a sessão; uma edição de notebook diz só "Parado".
 - **Uma captura de tela do Claude in Chrome** (a ação `computer`) aparece como miniatura, que abre a prévia de imagem,
   só quando o `content` do resultado traz um bloco de imagem; um relay que repassa só texto mostra "Ação concluída". Os
   campos da entrada do Chrome que as linhas leem vêm do esquema da ferramenta, não de uma gravação.
@@ -1089,7 +1099,7 @@ O exemplo toca uma gravação numa janela do tamanho de um celular:
 
 O `samples/ClaudeVisualChat.Sample` toca as sessões gravadas de `tests/fixtures` (uma edição, comandos Bash, um
 subagente, um erro, um pedido negado, uma interrupção, trocas de modo e de modelo, uma imagem, comandos `/`, uma troca de
-effort, um plano aprovado, em modo automático e recusado com retorno, uma mensagem na fila, um hook que bloqueia, e uma pergunta respondida pelas opções, respondida com as palavras da pessoa e recusada) como
+effort, um plano aprovado, em modo automático e recusado com retorno, uma mensagem na fila, um hook que bloqueia, e uma pergunta respondida pelas opções, respondida com as palavras da pessoa, recusada, e uma ao lado de uma ferramenta pulada) como
 stream ao vivo ou como sessão gravada, em inglês ou em português. O painel da direita mostra cada evento que a view devolve e a linha que o seu app
 escreveria no stdin por ele. Mais uma sessão, a `agents`, é inventada no próprio exemplo (`DemoSession.cs`), porque
 nenhuma gravação curta a tem: sete agentes (um chamado por outro, três ainda trabalhando), 71 % do contexto em uso e

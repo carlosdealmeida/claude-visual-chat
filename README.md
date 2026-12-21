@@ -571,12 +571,19 @@ waits for the answers. The desktop layout draws it as its own card, in the frame
 before an answer counts, the same fold button, the same wait while the person types in the reply box). There is a tab for
 each question, headed by the question's short header; the question on view has a radio button for each option (a check box
 for each when more than one may be chosen) and "Other" last, whose field takes an answer in the person's own words. Once
-every question has an answer, "Submit answers" sends them; while another question than the one on view has no answer the button says
-"Next question" instead, and moves on to the next question without an answer; Esc and the x ("Cancel") decline instead. The keys: ↑ and ↓ go round the
-options and "Other", ← and → change the question, Space and Enter choose, the digits 1 to 9 choose the option of that number,
-with the button active Enter on any chosen option (a check box and "Other" too) does what the button does at once, moving on to the
-next question without an answer or sending, and the hint under the button says "Enter to continue" or "Enter to submit" where Enter does that. In the field of "Other", Enter moves on and
-Shift+Enter breaks the line. A click on a single choice moves on by itself a moment later. An option that comes with a
+every question has an answer, "Submit answers" sends them; while another question than the one on view has no answer the
+button says "Next question" instead, and takes the person to the next question without an answer (round to the first, never
+to one already answered). Esc and the x ("Cancel") decline instead. The keys: ↑ and ↓ go round the options and "Other", ←
+and → change the question, Space and Enter choose, and the digits 1 to 9 (the row of digits, the numeric keypad, and the
+physical key where the layout types something else, as on AZERTY; Shift alone counts when the key types a digit, Ctrl, Alt
+and AltGr do not) choose the option of that number and send nothing. A mark with the number sits at the right of each
+label on the desktop; the tenth option, and "Other" when its number would pass 9, have no key and no mark, and the touch
+layout has no marks. A digit held down acts once. With the button active, Enter on any chosen option (a check box and
+"Other" too) does what the button does at once, moving on to the next question without an answer or sending, and after a
+"Next question" from the keyboard the focus lands on the options of the new question. The hint under the button says
+"Enter to continue · Esc to cancel" or "Enter to submit · Esc to cancel" where Enter does that, and "Esc to cancel" where it
+does not. In the field of "Other", Enter moves on and
+Shift+Enter breaks the line; the typed answer goes out with line feeds only, also when a paste brought `\r\n`. A click on a single choice moves on by itself a moment later. An option that comes with a
 preview shows it beside the options (under them in a narrow view) while the option is highlighted, for the keyboard at
 once and for the mouse once it rests on the option. The touch layout has the same card, for the finger: the tabs scroll in
 a strip, and a tap decides where the keyboard goes. A question with no readable questions, or whose input already has
@@ -640,7 +647,9 @@ may want to know:
 - **`ToolCallItem` carries more:** `FullResultText` (the whole result, at most `ToolPresentation.MaxKeptResultChars`
   characters; for a command, as its row shows it), `RejectionReason` (what the person typed when refusing the call),
   `IsOutputExpanded` and `IsInputExpanded` (whether a box is open whole) and `ResultImages`. A refused call shows a red dot
-  and, for an Edit, a Write or a command, a "Reason:" line; there is no "Rejected" label any more.
+  and, for an Edit, a Write or a command, a "Reason:" line; there is no "Rejected" label any more. A call that the claude skipped after a question in the same reply
+  (`non_execution_kind` `cancelled` or `interrupted`) reads "Stopped" (`ChatStrings.ToolStopped`), with no red dot and no
+  bracketed text, live and when the session is reopened; a notebook edit says only "Stopped".
 - **A screenshot of Claude in Chrome** (the `computer` action) shows as a thumbnail, which opens the image preview, only
   when the result's `content` carries an image block; a relay that forwards only text shows "Action completed". The
   fields of the Chrome input that the rows read come from the tool's schema, not from a recording.
@@ -1075,7 +1084,7 @@ The sample plays a recording in a phone-sized window: `dotnet run --project samp
 
 `samples/ClaudeVisualChat.Sample` plays the recorded sessions of `tests/fixtures` (an edit, Bash commands, a subagent,
 an error, a denied request, an interruption, mode and model changes, an image, slash commands, an effort change, a plan
-approved, in auto mode and refused with feedback, a queued message, a blocked hook, and a question answered from the options, answered in the person's own words and declined) as a live stream or as a saved
+approved, in auto mode and refused with feedback, a queued message, a blocked hook, and a question answered from the options, answered in the person's own words, declined, and one beside a skipped tool call) as a live stream or as a saved
 session, in English or Portuguese. The panel on the right shows each event the view sends back and the stdin line your app would
 write for it. One more session, `agents`, is made up in the sample (`DemoSession.cs`), since no short recording has
 it: seven agents (one called by another, three still at work), 71 % of the context used, and a file left in the reply
