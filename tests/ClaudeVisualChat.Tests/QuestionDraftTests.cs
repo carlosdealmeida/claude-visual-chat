@@ -134,6 +134,29 @@ public class QuestionDraftTests
     }
 
     [Fact]
+    public void Typed_line_ends_become_line_feeds()
+    {
+        var draft = Two();
+        draft.ChooseOther(0);
+
+        draft.SetTyped(0, "a\r\nb\rc\n");
+
+        Assert.Equal("a\nb\nc\n", draft.Typed(0));
+        Assert.DoesNotContain('\r', draft.Answer(0));
+    }
+
+    [Fact]
+    public void The_4000_cut_counts_after_the_line_ends_are_joined()
+    {
+        var draft = Two();
+
+        draft.SetTyped(1, new string('a', 3999) + "\r\n");
+
+        Assert.Equal(new string('a', 3999) + "\n", draft.Typed(1));
+        Assert.Equal(QuestionDraft.MaxTyped, draft.Typed(1).Length);
+    }
+
+    [Fact]
     public void The_typed_text_never_keeps_half_a_character()
     {
         var draft = Two();

@@ -100,8 +100,9 @@ internal sealed class QuestionDraft
     }
 
     /// <summary>
-    /// Keeps the text as given, not trimmed, except that it is cut at <see cref="MaxTyped"/> and loses every half of a surrogate pair
-    /// left alone (a text box's length limit or a broken paste can leave one, and the lib refuses it). A whole pair is never split.
+    /// Keeps the text as given, not trimmed, except that every line end becomes a single <c>\n</c> (<c>\r\n</c> and a lone <c>\r</c> too,
+    /// so the answer never carries a <c>\r</c>), and that it is cut at <see cref="MaxTyped"/> (counted after the line ends are joined)
+    /// and loses every half of a surrogate pair left alone (a text box's length limit or a broken paste can leave one, and the lib refuses it). A whole pair is never split.
     /// </summary>
     internal void SetTyped(int question, string text)
     {
@@ -136,7 +137,13 @@ internal sealed class QuestionDraft
         for (var i = 0; i < text.Length; i++)
         {
             var c = text[i];
-            if (char.IsHighSurrogate(c) && i + 1 < text.Length && char.IsLowSurrogate(text[i + 1]))
+            if (c == '\r')
+            {
+                kept.Append('\n');
+                if (i + 1 < text.Length && text[i + 1] == '\n')
+                    i++;
+            }
+            else if (char.IsHighSurrogate(c) && i + 1 < text.Length && char.IsLowSurrogate(text[i + 1]))
             {
                 kept.Append(c).Append(text[i + 1]);
                 i++;

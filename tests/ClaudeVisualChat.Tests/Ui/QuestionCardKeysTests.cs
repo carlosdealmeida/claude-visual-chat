@@ -922,6 +922,42 @@ public class QuestionCardKeysTests
     }
 
     [AvaloniaFact]
+    public void A_pasted_crlf_answer_reaches_the_claude_with_line_feeds_only()
+    {
+        TopLevel? top = null;
+        try
+        {
+            var c = new ChatConversation();
+            var ui = Open(c);
+            top = ui.Window;
+            c.Apply(Asked("q1", NoOptions));
+            UiHelpers.Pump();
+            UiHelpers.Click(ui.Window, ui.Option("Other"));
+            var field = ui.Field!;
+
+            ui.Window.Clipboard!.SetTextAsync("first\r\nsecond").Wait();
+            ui.Press(Key.V, RawInputModifiers.Control);
+            UiHelpers.PumpUntil(() => (field.Text ?? "").Length > 0);
+
+            Assert.Equal("first\nsecond", field.Text);
+            Assert.Equal("first\nsecond", ui.Draft.Typed(0));
+            UiHelpers.Click(ui.Window, ui.Submit);
+            var answer = Assert.Single(ui.Answers);
+            var sent = Assert.Single(answer.Answers);
+            Assert.Equal(new QuestionAnswer(NameQuestion, "first\nsecond"), sent);
+            var line = ClaudeVisualChat.Protocol.StdinMessages.PermissionResponse(answer);
+            Assert.DoesNotContain('\r', line);
+            Assert.DoesNotContain('\n', line);
+            Assert.Contains("first\\nsecond", line);
+            ui.Window.Close();
+        }
+        finally
+        {
+            try { top?.Clipboard?.ClearAsync().Wait(); } catch (Exception) { /* nothing left to clear */ }
+        }
+    }
+
+    [AvaloniaFact]
     public void Paste_outside_the_field_does_nothing()
     {
         TopLevel? top = null;
