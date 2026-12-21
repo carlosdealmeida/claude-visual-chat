@@ -587,7 +587,9 @@ public class QuestionCardKeysTests
         ui.Press(Key.Right);                                                           // the multiple choice
 
         AzertyDown(ui);                                                                // "&" held on the first check box
-        AzertyDown(ui);
+        Assert.Equal(new[] { "Unit tests" }, ui.Draft.Chosen(1));
+        AzertyDown(ui);                                                                // the repeats: a toggle would untick it
+        Assert.Equal(new[] { "Unit tests" }, ui.Draft.Chosen(1));
         AzertyDown(ui);
         Assert.Equal(new[] { "Unit tests" }, ui.Draft.Chosen(1));
         ui.Window.KeyRelease(Key.None, RawInputModifiers.None, PhysicalKey.Digit1, "&");
@@ -980,7 +982,9 @@ public class QuestionCardKeysTests
         PastThePause(ui, clock);
         ui.Press(Key.Right);                                                           // the multiple choice
         UiHelpers.KeyDown(ui.Window, Key.D2);
+        Assert.Equal(new[] { "Lint" }, ui.Draft.Chosen(1));
         UiHelpers.KeyDown(ui.Window, Key.D2);                                          // held: the keyboard repeats it
+        Assert.Equal(new[] { "Lint" }, ui.Draft.Chosen(1));                            // a repeat that toggled would have unticked it
         UiHelpers.KeyDown(ui.Window, Key.D2);
         Assert.Equal(new[] { "Lint" }, ui.Draft.Chosen(1));
         UiHelpers.KeyUp(ui.Window, Key.D2);
