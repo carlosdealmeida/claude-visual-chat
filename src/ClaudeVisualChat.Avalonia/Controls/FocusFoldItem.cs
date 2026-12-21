@@ -297,7 +297,7 @@ internal sealed class FocusFoldItem : ChatItem
             part.Tool = true;
             part.Busy = noResult || agent is { IsWaitingForPermission: true };
             part.Running = noResult && busy;
-            // a call that ended in an error, was refused or interrupted failed; so did one left without a result once the session is idle,
+            // a call that ended in an error or was refused failed (one the turn stopped before is not a failure); so did one left without a result once the session is idle,
             // unless it is the call of an agent that still runs
             part.Failed = tool.Status == ToolStatus.Failed || tool.Status == ToolStatus.Rejected || (noResult && !busy && !agentRuns);
             part.Progress = agentRuns;

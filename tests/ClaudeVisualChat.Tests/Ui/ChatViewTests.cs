@@ -433,6 +433,19 @@ public class ChatViewTests
         Assert.DoesNotContain(texts, t => t.Contains("[Tool call skipped"));
     }
 
+    [AvaloniaFact]
+    public void A_stopped_notebook_edit_says_only_Stopped()
+    {
+        var stopped = new ToolCallItem { Name = "NotebookEdit", Summary = "n.ipynb", Status = ToolStatus.Stopped };
+        var c = new ChatConversation();
+        c.Items.Add(stopped);
+        var view = OpenIn(c, false);
+
+        var texts = UiHelpers.Texts(ViewOf(view, stopped));
+        Assert.Single(texts, view.Strings.ToolStopped);
+        Assert.DoesNotContain(view.Strings.NotebookPending, texts);
+    }
+
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]

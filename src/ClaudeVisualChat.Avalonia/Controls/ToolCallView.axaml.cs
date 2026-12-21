@@ -672,7 +672,8 @@ internal partial class ToolCallView : UserControl
             if (artifact is { } made) Body.Children.Add(ArtifactLine(made, strings));
             if (name == NotebookTool)
             {
-                Body.Children.Add(Line(NotebookState(item.Status, strings), "ClaudeChatSecondary"));
+                // a stopped call already says "Stopped" above: no second state line
+                if (!stopped) Body.Children.Add(Line(NotebookState(item.Status, strings), "ClaudeChatSecondary"));
                 Body.Children.Add(NotebookBox(Str(item.Input, "new_source"), strings));
             }
             if (chromeDone && chrome == "computer" && item.ResultImages is { Count: > 0 } screens && Screenshot(screens[0], strings) is { } screenshot)
