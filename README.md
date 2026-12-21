@@ -571,8 +571,8 @@ waits for the answers. The desktop layout draws it as its own card, in the frame
 before an answer counts, the same fold button, the same wait while the person types in the reply box). There is a tab for
 each question, headed by the question's short header; the question on view has a radio button for each option (a check box
 for each when more than one may be chosen) and "Other" last, whose field takes an answer in the person's own words. Once
-every question has an answer, "Submit answers" sends them; until then the button says "Next question" and moves on to the next
-question without an answer; Esc and the x ("Cancel") decline instead. The keys: ↑ and ↓ go round the
+every question has an answer, "Submit answers" sends them; while another question than the one on view has no answer the button says
+"Next question" instead, and moves on to the next question without an answer; Esc and the x ("Cancel") decline instead. The keys: ↑ and ↓ go round the
 options and "Other", ← and → change the question, Space and Enter choose, the digits 1 to 9 choose the option of that number,
 Enter on the chosen option of a single choice moves on to the next question (and on the last does what the button does), and
 the hint under the button says "Enter to continue" or "Enter to submit" where Enter does that. In the field of "Other", Enter moves on and

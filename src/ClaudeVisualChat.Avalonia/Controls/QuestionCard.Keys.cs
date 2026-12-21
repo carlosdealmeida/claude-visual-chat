@@ -11,8 +11,8 @@ namespace ClaudeVisualChat.Controls;
 
 /// <summary>
 /// The question card's keyboard, as the measurement's item 7 has it with the spec's decisions: ↑/↓ go round the options and "Other",
-/// ←/→ change the question without going round, Space and Enter choose, Enter on the chosen option of a single choice moves on (and
-/// on the last question sends), the keys 1 to 9 (the number row, the numeric keypad, or the physical key of the number row on a layout
+/// ←/→ change the question without going round, Space and Enter choose, Enter on a chosen option does what the button does (moves
+/// on to the next question without an answer, or sends), the keys 1 to 9 (the number row, the numeric keypad, or the physical key of the number row on a layout
 /// where it types something else) choose the option of that number as a click does, and send nothing; in "Other"'s field Enter and
 /// Ctrl/Cmd+Enter move on and Shift+Enter breaks the line. Esc is the frame's, as for any request. Enter, the digits and the send wait
 /// for the frame's pause; a send from the keyboard also waits for the typing (<see cref="TypingGuardHolds"/>), and a click never does.
@@ -23,7 +23,7 @@ internal sealed partial class QuestionCard
     /// <summary>The last key that chooses an option: the tenth option and the ones after it have none.</summary>
     private const int MaxKey = 9;
 
-    /// <summary>The row or "Submit answers" that Space went down on: it acts when Space comes up there, as a button's Space does.</summary>
+    /// <summary>The row or the button that Space went down on: it acts when Space comes up there, as a button's Space does.</summary>
     private Control? _spaceOn;
 
     /// <summary>When the user last typed in "Other"'s field (<see cref="Clock"/>); null before any typing.</summary>
@@ -102,7 +102,7 @@ internal sealed partial class QuestionCard
 
     private void ListenToKeys()
     {
-        // on their way down, before the rows and "Submit answers", which take Enter and Space as a click (a row's would move on to the
+        // on their way down, before the rows and the button, which take Enter and Space as a click (a row's would move on to the
         // next question, the button's would send with no guard), and before the field, which takes Enter for a line break
         AddHandler(KeyDownEvent, OnKeyDownFirst, RoutingStrategies.Tunnel);
         AddHandler(KeyUpEvent, OnKeyUpFirst, RoutingStrategies.Tunnel);
@@ -139,7 +139,7 @@ internal sealed partial class QuestionCard
             return;
         }
         if (!plain) return;
-        // the arrows on an option or in the bar of tabs; on "Submit answers" they do nothing
+        // the arrows on an option or in the bar of tabs; on the button they do nothing
         var arrows = shown && (row >= 0 || _bar.IsKeyboardFocusWithin) && _draft != null;
         switch (e.Key)
         {
@@ -247,43 +247,35 @@ internal sealed partial class QuestionCard
     }
 
     /// <summary>
-    /// Enter on a row, after the pause: a row not chosen is chosen as Space chooses it (a check box chosen is unchosen, and sends
-    /// nothing). On the chosen option of a single choice it moves on to the next question <see cref="AdvanceTime"/> later, as a click
-    /// does, and on the last question it does what the button does. On a chosen check box Enter goes on to the button (see
-    /// <see cref="EnterPassesOn"/>).
+    /// Enter on a row, after the pause. On a chosen option (a single choice's, a check box or "Other") while the button is active
+    /// Enter does what the button does, as the extension has it: moves on at once to the next question without an answer, or sends
+    /// once every question has one; a check box stays checked. Without an active button (a single choice's own advance is on its
+    /// way, for one) a chosen option of a single choice moves on to the next question <see cref="AdvanceTime"/> later, as a click
+    /// does, and on the last question presses the button; a check box chosen is unchosen, and sends nothing; a row not chosen is
+    /// chosen as Space chooses it.
     /// </summary>
     private void EnterOnRow(int index)
     {
         if (!_armed || _draft is not { } draft || _shown < 0) return;
         var label = _rows[index].Label;
-        if (label != null && !draft.Questions[_shown].MultiSelect && draft.Chosen(_shown).Contains(label))
+        var chosen = RowChosen(draft, index);
+        if (chosen && _submit.IsEnabled)
+        {
+            KeyboardPress();
+            return;
+        }
+        if (chosen && label != null && !draft.Questions[_shown].MultiSelect)
         {
             if (draft.IsLast) KeyboardPress();
             else StartAdvance(_shown);
             return;
         }
-        if (EnterPassesOn(index)) KeyboardPress();
-        else Choose(_shown, label);
+        Choose(_shown, label);
     }
 
-    /// <summary>
-    /// Enter on a chosen check box leaves it as it is and goes on to the button, the extension's rule: while "Next question" is
-    /// ready, on any chosen box; once every question has an answer, on the last chosen box in the order of the list (the others, and
-    /// "Other", unchoose as before).
-    /// </summary>
-    private bool EnterPassesOn(int index)
-    {
-        if (_draft is not { } draft || _shown < 0 || !draft.Questions[_shown].MultiSelect) return false;
-        var label = _rows[index].Label;
-        if (label == null || !draft.Chosen(_shown).Contains(label)) return false;
-        if (NextMode) return true;
-        for (var i = index + 1; i < _rows.Count; i++)
-        {
-            var later = _rows[i].Label;
-            if (later != null && draft.Chosen(_shown).Contains(later)) return false;
-        }
-        return !draft.OtherChosen(_shown); // "Other" chosen after it is the last
-    }
+    /// <summary>The option of that row is chosen on the question on view ("Other" is the row with no label).</summary>
+    private bool RowChosen(QuestionDraft draft, int index) =>
+        _rows[index].Label is { } label ? draft.Chosen(_shown).Contains(label) : draft.OtherChosen(_shown);
 
     /// <summary>
     /// What Enter, Space or a click of the keyboard does on the button: moves on to the next question without an answer (the screen
@@ -330,7 +322,7 @@ internal sealed partial class QuestionCard
     }
 
     /// <summary>
-    /// A send from the keyboard, with the button saying "Submit answers": Enter or Space on it, Enter on the chosen option of the last question. It waits for
+    /// A send from the keyboard, with the button saying "Submit answers": Enter or Space on it, Enter on a chosen option. It waits for
     /// the pause and for every answer (the screen reader hears that one is needed), and is held while the user types
     /// (<see cref="TypingGuardHolds"/>): the hint and the screen reader then say to pause typing.
     /// </summary>
@@ -381,8 +373,7 @@ internal sealed partial class QuestionCard
 
     /// <summary>
     /// Null when Enter where the keyboard is does nothing of the button's; else whether it sends the answers (true) or moves on
-    /// (false): on the active button, on a chosen option of a single choice (it moves on, or on the last question does what the button
-    /// does) and on a check box that goes on to the button.
+    /// (false): on the active button and on a chosen option ("Other" too) of the question on view, where Enter does what the button does.
     /// </summary>
     private bool? EnterActs()
     {
@@ -393,10 +384,7 @@ internal sealed partial class QuestionCard
         if (ReferenceEquals(focused, _submit)) return sends;
         var row = RowOf(focused);
         if (row < 0 || _shown < 0 || _shown != draft.Current) return null;
-        var label = _rows[row].Label;
-        if (label == null || !draft.Chosen(_shown).Contains(label)) return null;
-        if (draft.Questions[_shown].MultiSelect) return EnterPassesOn(row) ? sends : null;
-        return draft.IsLast ? sends : false;
+        return RowChosen(draft, row) ? sends : null;
     }
 
     private void StopPausing()

@@ -18,8 +18,8 @@ namespace ClaudeVisualChat.Controls;
 /// The card of a question (an <c>AskUserQuestion</c> request), in the permission card's frame (<see cref="PermissionPrompt"/>),
 /// as the extension draws it: a tab for each question (its header), the question on view with its options (a radio button each
 /// for a single choice, a check box each for a multiple one) and "Other" last, whose field takes an answer in the user's words;
-/// then "Submit answers" and "Esc to cancel"; the options take the keys 1 to 9. The bar of tabs also has "+N waiting", the fold
-/// button and a × that declines. What the user chose lives in a <see cref="QuestionDraft"/>, one for each request: a request
+/// then the button ("Next question", then "Submit answers") and the hint; the options take the keys 1 to 9. The bar of tabs also
+/// has "+N waiting", the fold button and a × that declines. What the user chose lives in a <see cref="QuestionDraft"/>, one for each request: a request
 /// whose questions cannot be read, or that came with its answers, has none, says "No questions provided" and can only be
 /// declined. The frame keeps what it does for any request (the fold, the pause before an answer counts, the clock and its timer,
 /// the wait for the typing in the reply box, the count of the queue, Esc) and sends the two answers the card raises. The keys,
@@ -171,7 +171,7 @@ internal sealed partial class QuestionCard : UserControl
         };
         WatchFieldInView();
 
-        // "Submit answers" and the hint under it: the digits are the options', so the button has no number
+        // the button and the hint under it: the digits are the options', so the button has no number
         _submitText.Classes.Add("ClaudeChatOptionText");
         _submit.Content = _submitText;
         _submit.Classes.Add("ClaudeChatButton");
@@ -244,7 +244,7 @@ internal sealed partial class QuestionCard : UserControl
     /// <summary>The frame's clock, which times the advance to the next tab as it times the pause.</summary>
     internal IPromptClock Clock { get; set; } = PermissionPrompt.StopwatchClock.Instance;
 
-    /// <summary>The frame's pause after the card came is over: "Submit answers" and the × count from then on (a click on an option always does).</summary>
+    /// <summary>The frame's pause after the card came is over: the button and the × count from then on (a click on an option always does).</summary>
     internal bool IsArmed
     {
         get => _armed;
@@ -301,7 +301,7 @@ internal sealed partial class QuestionCard : UserControl
     internal bool NeedsTicks => _advanceAt != null || _pausing || _hoverAt != null;
 
     /// <summary>
-    /// The frame's tick: once the typing paused, the hint is "Esc to cancel" again; the option the mouse rested on for
+    /// The frame's tick: once the typing paused, the hint is back to what the keyboard's place says again; the option the mouse rested on for
     /// <see cref="HoverTime"/> is the one the preview shows; a single choice made <see cref="AdvanceTime"/> ago moves the card on to the
     /// next tab.
     /// </summary>
@@ -317,7 +317,7 @@ internal sealed partial class QuestionCard : UserControl
     private ChatStrings Strings => GetValue(StringsProperty) ?? ChatStrings.English;
 
     /// <summary>
-    /// "Submit answers" can send: the frame's pause is over, every question of the request on screen has an answer, and the answers
+    /// The button, saying "Submit answers", can send: the frame's pause is over, every question of the request on screen has an answer, and the answers
     /// together fit what the claude takes, so that the conversation cannot refuse them once they are sent.
     /// </summary>
     private bool CanSubmit =>
@@ -683,8 +683,10 @@ internal sealed partial class QuestionCard : UserControl
     {
         if (!CanNext) return; // drawn disabled then
         var draft = _draft!;
+        var onButton = _submit.IsKeyboardFocusWithin;
         CancelAdvance();
         draft.Current = NextUnanswered(draft);
+        if (onButton) FocusStart(NavigationMethod.Tab); // the button goes dim: the keyboard goes to the question it opened
     }
 
     private void UpdateSubmit()

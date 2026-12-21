@@ -1379,6 +1379,13 @@ public class PublicApiTests
             Assert.Equal(typeof(string), text?.PropertyType);
             Assert.Contains(text!.SetMethod!.ReturnParameter.GetRequiredCustomModifiers(), m => m.Name == "IsExternalInit");
         }
+
+        foreach (var name in new[] { "QuestionSubmit", "QuestionNext", "QuestionHintContinue", "QuestionHintSubmit", "QuestionClose" })
+        {
+            var text = typeof(ChatStrings).GetProperty(name);
+            Assert.Equal(typeof(string), text?.PropertyType);
+            Assert.Contains(text!.SetMethod!.ReturnParameter.GetRequiredCustomModifiers(), m => m.Name == "IsExternalInit");
+        }
     }
 
     [Fact]

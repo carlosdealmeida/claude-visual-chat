@@ -280,14 +280,8 @@ public class QuestionCardKeysTests
         Assert.Equal(0, ui.Tab);
         Assert.Same(ui.Option("MySQL"), ui.Focused);
 
-        ui.Press(Key.Enter);                                                           // on the chosen one: on to the next question, 300 ms later
-        Assert.True(ui.Card.NeedsTicks);
-        Assert.True(ui.Prompt.IsTicking);
-        clock.Advance(299);
-        ui.Prompt.Tick();
-        Assert.Equal(0, ui.Tab);
-        clock.Advance(1);
-        ui.Prompt.Tick();
+        ui.Press(Key.Enter);                                                           // on the chosen one, with "Next question" active: on at once
+        Assert.False(ui.Card.NeedsTicks);
         UiHelpers.Pump();
         Assert.Equal(1, ui.Tab);
         Assert.Contains(SecondQuestion, ui.Texts);
@@ -338,7 +332,7 @@ public class QuestionCardKeysTests
     }
 
     [AvaloniaFact]
-    public void Enter_on_a_checked_box_that_is_not_the_last_unchecks_it_and_sends_nothing()
+    public void Enter_on_a_checked_box_unchecks_it_when_the_button_is_not_active_and_sends_nothing()
     {
         var clock = new ManualClock();
         var c = new ChatConversation();
@@ -348,22 +342,18 @@ public class QuestionCardKeysTests
         PastThePause(ui, clock);
         ui.Press(Key.Space);                                                           // PostgreSQL
         ui.Press(Key.Right);
-        ui.Press(Key.Enter);                                                           // "Unit tests" ticked: every question answered
-        Assert.True(ui.Option("Unit tests").IsChecked);
-        Assert.True(ui.Draft.AllAnswered);
-        Assert.True(ui.Submit.IsEnabled);
-        ui.Press(Key.Down);
-        ui.Press(Key.Space);                                                           // "Lint" after it: the last one ticked
-        ui.Option("Unit tests").Focus(NavigationMethod.Tab);
+        ui.Press(Key.Space);                                                           // "Unit tests" ticked: every question answered
+        ui.Press(Key.Space);                                                           // and unticked
+        ui.Option("Other").Focus(NavigationMethod.Tab);
+        ui.Press(Key.Space);                                                           // "Other" chosen, its field still blank: no answer
+        Assert.True(ui.Draft.OtherChosen(1));
+        Assert.False(ui.Submit.IsEnabled);
 
-        ui.Press(Key.Enter);                                                           // ticked, and not the last: Enter unticks it, and sends nothing
-
-        Assert.False(ui.Option("Unit tests").IsChecked);
-        Assert.Equal(new[] { "Lint" }, ui.Draft.Chosen(1));
-        Assert.True(ui.Draft.AllAnswered);
-        Assert.Same(ui.Option("Unit tests"), ui.Focused);
-        Assert.Equal(1, ui.Tab);
+        ui.Option("Other").Focus(NavigationMethod.Tab);
+        ui.Press(Key.Enter);                                                           // chosen, but the button cannot act: Enter unchooses it
+        Assert.False(ui.Draft.OtherChosen(1));
         Assert.Empty(ui.Answers);
+        Assert.Equal(1, ui.Tab);
         ui.Window.Close();
     }
 
@@ -1569,6 +1559,7 @@ public class QuestionCardKeysTests
         ui.Press(Key.Enter);
         Assert.Equal(1, ui.Tab);                                                       // the next without an answer
         Assert.Empty(ui.Answers);
+        Assert.Same(ui.Option("B1"), ui.Focused);                                     // the keyboard goes to the new question's options
 
         UiHelpers.Click(ui.Window, ui.TabOf("One"));
         ui.Next.Focus(NavigationMethod.Tab);
@@ -1576,6 +1567,7 @@ public class QuestionCardKeysTests
         Assert.Equal(0, ui.Tab);                                                       // Space acts as it comes up
         UiHelpers.KeyUp(ui.Window, Key.Space);
         Assert.Equal(1, ui.Tab);
+        Assert.Same(ui.Option("B1"), ui.Focused);
         Assert.Empty(ui.Answers);
         ui.Window.Close();
     }
@@ -1600,7 +1592,7 @@ public class QuestionCardKeysTests
     }
 
     [AvaloniaFact]
-    public void Enter_on_the_last_checked_box_of_an_answered_multiple_choice_presses_the_button()
+    public void Enter_on_any_checked_box_of_an_answered_multiple_choice_presses_the_button()
     {
         var clock = new ManualClock();
         var c = new ChatConversation();
@@ -1612,22 +1604,15 @@ public class QuestionCardKeysTests
         ui.Press(Key.Right);
         ui.Press(Key.Space);                                                           // Unit tests, the first of the list
         ui.Press(Key.Down);
-        ui.Press(Key.Space);                                                           // Lint, the second: the last checked in the list
+        ui.Press(Key.Space);                                                           // Lint, the second
         Assert.Contains("Submit answers", ui.Texts);
 
         ui.Option("Unit tests").Focus(NavigationMethod.Tab);
-        ui.Press(Key.Enter);                                                           // not the last: unchecks, as it did
-        Assert.Equal(new[] { "Lint" }, ui.Draft.Chosen(1));
-        Assert.Empty(ui.Answers);
-        ui.Press(Key.Space);                                                           // checked again; Lint is still the last
-        Assert.Equal(2, ui.Draft.Chosen(1).Count);
-        Assert.Empty(ui.Answers);
-
-        ui.Option("Lint").Focus(NavigationMethod.Tab);
-        ui.Press(Key.Enter);                                                           // the last checked: what the button does
+        Assert.Contains("Enter to submit · Esc to cancel", ui.Texts);
+        ui.Press(Key.Enter);                                                           // not the last checked, and still what the button does
         var answer = Assert.Single(ui.Answers);
         Assert.Equal(PermissionDecision.Allow, answer.Decision);
-        Assert.Equal(2, answer.Answers[1].Answer.Split(',').Length);                   // and it unchecked nothing
+        Assert.Equal(2, answer.Answers[1].Answer.Split(',').Length);                   // with both boxes as they were
         ui.Window.Close();
     }
 
@@ -1652,6 +1637,37 @@ public class QuestionCardKeysTests
         Assert.Equal(0, ui.Tab);
         Assert.Equal(2, ui.Draft.Chosen(1).Count);                                     // and none is unchecked
         Assert.Empty(ui.Answers);
+        ui.Window.Close();
+    }
+
+    [AvaloniaFact]
+    public void Enter_on_the_chosen_option_with_the_button_active_does_what_the_button_does()
+    {
+        var clock = new ManualClock();
+        var c = new ChatConversation();
+        var ui = Open(c, clock);
+        c.Apply(Asked("q1", ThreeSingle));
+        UiHelpers.Pump();
+        PastThePause(ui, clock);
+        UiHelpers.Click(ui.Window, ui.TabOf("Two"));                                   // answer only the second
+        ui.Option("B1").Focus(NavigationMethod.Tab);
+        ui.Press(Key.Space);
+        UiHelpers.Click(ui.Window, ui.TabOf("One"));
+        ui.Option("A1").Focus(NavigationMethod.Tab);
+        ui.Press(Key.Space);
+        Assert.Contains("Enter to continue · Esc to cancel", ui.Texts);
+        ui.Press(Key.Enter);
+        Assert.Equal(2, ui.Tab);                                                       // at once, and to the next one without an answer
+        Assert.Empty(ui.Answers);
+
+        ui.Option("C1").Focus(NavigationMethod.Tab);
+        ui.Press(Key.Space);                                                           // every question answered
+        UiHelpers.Click(ui.Window, ui.TabOf("One"));
+        ui.Option("A1").Focus(NavigationMethod.Tab);
+        Assert.Contains("Enter to submit · Esc to cancel", ui.Texts);
+        ui.Press(Key.Enter);                                                           // sends, though it is not the last question
+        var answer = Assert.Single(ui.Answers);
+        Assert.Equal(3, answer.Answers.Count);
         ui.Window.Close();
     }
 

@@ -240,15 +240,12 @@ public class QuestionCardTests
         Assert.Equal(1, ui.Tab);
         Assert.False(ui.Prompt.IsTicking);
 
-        // ...and so does Enter on the chosen option
+        // ...and Enter on the chosen option goes on to the next question at once, as the button does
         UiHelpers.Click(ui.Window, ui.TabOf("Database"));
         ui.Option("MySQL").Focus(NavigationMethod.Tab);
-        UiHelpers.Press(ui.Window, Key.Enter);
-        Assert.True(ui.Card.NeedsTicks);
-        Assert.True(ui.Prompt.IsTicking);
-        clock.Advance(300);
-        ui.Prompt.Tick();
+        UiHelpers.Press(ui.Window, Key.Enter);                                         // the button is active: what it does, at once
         UiHelpers.Pump();
+        Assert.False(ui.Card.NeedsTicks);
         Assert.Equal(1, ui.Tab);
         Assert.False(ui.Prompt.IsTicking);
         Assert.Empty(ui.Answers);
