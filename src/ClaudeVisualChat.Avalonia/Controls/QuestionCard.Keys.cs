@@ -249,8 +249,8 @@ internal sealed partial class QuestionCard
     /// <summary>
     /// Enter on a row, after the pause. On a chosen option (a single choice's, a check box or "Other") while the button is active
     /// Enter does what the button does, as the extension has it: moves on at once to the next question without an answer, or sends
-    /// once every question has one; a check box stays checked. Without an active button (a single choice's own advance is on its
-    /// way, for one) a chosen option of a single choice moves on to the next question <see cref="AdvanceTime"/> later, as a click
+    /// once every question has one; a check box stays checked. Without an active button (the answers together pass the limit, or the
+    /// request is not the one of the draft) a chosen option of a single choice moves on to the next question <see cref="AdvanceTime"/> later, as a click
     /// does, and on the last question presses the button; a check box chosen is unchosen, and sends nothing; a row not chosen is
     /// chosen as Space chooses it.
     /// </summary>

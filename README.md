@@ -574,8 +574,8 @@ for each when more than one may be chosen) and "Other" last, whose field takes a
 every question has an answer, "Submit answers" sends them; while another question than the one on view has no answer the button says
 "Next question" instead, and moves on to the next question without an answer; Esc and the x ("Cancel") decline instead. The keys: ↑ and ↓ go round the
 options and "Other", ← and → change the question, Space and Enter choose, the digits 1 to 9 choose the option of that number,
-Enter on the chosen option of a single choice moves on to the next question (and on the last does what the button does), and
-the hint under the button says "Enter to continue" or "Enter to submit" where Enter does that. In the field of "Other", Enter moves on and
+with the button active Enter on any chosen option (a check box and "Other" too) does what the button does at once, moving on to the
+next question without an answer or sending, and the hint under the button says "Enter to continue" or "Enter to submit" where Enter does that. In the field of "Other", Enter moves on and
 Shift+Enter breaks the line. A click on a single choice moves on by itself a moment later. An option that comes with a
 preview shows it beside the options (under them in a narrow view) while the option is highlighted, for the keyboard at
 once and for the mouse once it rests on the option. The touch layout has the same card, for the finger: the tabs scroll in

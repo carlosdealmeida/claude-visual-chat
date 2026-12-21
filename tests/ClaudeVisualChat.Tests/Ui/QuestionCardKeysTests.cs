@@ -1573,6 +1573,33 @@ public class QuestionCardKeysTests
     }
 
     [AvaloniaFact]
+    public void The_keyboard_follows_next_question_showing_its_ring_only_after_a_key()
+    {
+        var clock = new ManualClock();
+        var c = new ChatConversation();
+        var ui = Open(c, clock);
+        c.Apply(Asked("q1", ThreeSingle));
+        UiHelpers.Pump();
+        PastThePause(ui, clock);
+        ui.Option("A1").Focus(NavigationMethod.Tab);
+        ui.Press(Key.Space);
+
+        UiHelpers.Click(ui.Window, ui.Next);                                           // a click: the option has the keyboard, with no ring
+        Assert.Equal(1, ui.Tab);
+        Assert.Same(ui.Option("B1"), ui.Focused);
+        Assert.DoesNotContain(":focus-visible", ui.Option("B1").Classes);
+
+        UiHelpers.Click(ui.Window, ui.TabOf("One"));
+        ui.Next.Focus(NavigationMethod.Tab);
+        ui.Press(Key.Enter);                                                           // a key: the ring shows
+        UiHelpers.Pump();
+        Assert.Equal(1, ui.Tab);
+        Assert.Same(ui.Option("B1"), ui.Focused);
+        Assert.Contains(":focus-visible", ui.Option("B1").Classes);
+        ui.Window.Close();
+    }
+
+    [AvaloniaFact]
     public void Enter_on_the_chosen_option_of_the_last_question_moves_on_while_one_is_unanswered()
     {
         var clock = new ManualClock();

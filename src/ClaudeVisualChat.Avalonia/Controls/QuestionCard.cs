@@ -683,10 +683,13 @@ internal sealed partial class QuestionCard : UserControl
     {
         if (!CanNext) return; // drawn disabled then
         var draft = _draft!;
+        // read before the change: the button goes dim with it, and with it goes its ring
         var onButton = _submit.IsKeyboardFocusWithin;
+        var method = _submit.Classes.Contains(":focus-visible") ? NavigationMethod.Tab : NavigationMethod.Pointer;
         CancelAdvance();
         draft.Current = NextUnanswered(draft);
-        if (onButton) FocusStart(NavigationMethod.Tab); // the button goes dim: the keyboard goes to the question it opened
+        // the button goes dim: the keyboard goes to the question it opened, showing it when a key brought it there (as a tab does), not after a click
+        if (onButton) FocusStart(method);
     }
 
     private void UpdateSubmit()
