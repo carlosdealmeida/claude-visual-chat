@@ -618,7 +618,8 @@ if (conversation.CurrentPermission is { Questions: { } asked } request)
 
 Quando o cartão se foi, a chamada é uma linha da conversa, "Pergunta" ou "Perguntas", com uma linha que diz como
 terminou ("Respondida · 2 perguntas", "Recusada", "A sessão terminou antes da resposta"). A linha abre nas perguntas, com
-as opções escolhidas marcadas e as outras esmaecidas, e "Outra" com o que foi digitado.
+as opções escolhidas marcadas e as outras esmaecidas, e "Outra" com o que foi digitado. Uma nota escrita ao lado de uma
+resposta (outro app pode mandar uma) não aparece.
 
 ## Chamadas de ferramenta
 
@@ -656,8 +657,9 @@ Grep e as ferramentas da web com uma linha que abre a saída, Agent com o prompt
   caracteres; num comando, como a linha dele o mostra), `RejectionReason` (o que a pessoa escreveu ao recusar a chamada),
   `IsOutputExpanded` e `IsInputExpanded` (se uma caixa está aberta por inteiro) e `ResultImages`. Uma chamada recusada
   mostra a bolinha vermelha e, num Edit, num Write ou num comando, uma linha "Motivo:"; não há mais o rótulo "Recusado". Uma chamada de ferramenta que o CLI não executou (`non_execution_kind` `cancelled` ou `interrupted`:
-  pulada porque o turno parou numa pergunta, ou interrompida) diz "Parado" (`ChatStrings.ToolStopped`), sem bolinha vermelha e sem
-  texto entre colchetes, ao vivo e ao reabrir a sessão; uma edição de notebook diz só "Parado".
+  pulada porque o turno parou numa pergunta, ou interrompida), ou que a pessoa interrompeu enquanto rodava, diz "Parado"
+  (`ChatStrings.ToolStopped`), sem bolinha vermelha e sem o texto do claude, ao vivo e ao reabrir a sessão. Um Edit, um Write ou
+  uma edição de notebook diz só "Parado", sem a contagem de linhas: o que foi interrompido no meio pode ter feito parte do trabalho.
 - **Uma captura de tela do Claude in Chrome** (a ação `computer`) aparece como miniatura, que abre a prévia de imagem,
   só quando o `content` do resultado traz um bloco de imagem; um relay que repassa só texto mostra "Ação concluída". Os
   campos da entrada do Chrome que as linhas leem vêm do esquema da ferramenta, não de uma gravação.

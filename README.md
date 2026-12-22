@@ -612,7 +612,8 @@ if (conversation.CurrentPermission is { Questions: { } asked } request)
 
 When the card is gone, the call is a row of the conversation, "Question" or "Questions", with a line that says how it
 ended ("Answered · 2 questions", "Declined", "Session ended before an answer"). The row opens to the questions, with the
-chosen options marked and the others dimmed, and "Other" with what was typed.
+chosen options marked and the others dimmed, and "Other" with what was typed. A note written beside an answer (another app
+can send one) is not shown.
 
 ## Tool calls
 
@@ -649,8 +650,9 @@ may want to know:
   characters; for a command, as its row shows it), `RejectionReason` (what the person typed when refusing the call),
   `IsOutputExpanded` and `IsInputExpanded` (whether a box is open whole) and `ResultImages`. A refused call shows a red dot
   and, for an Edit, a Write or a command, a "Reason:" line; there is no "Rejected" label any more. A tool call the CLI did not run (`non_execution_kind` `cancelled` or `interrupted`:
-  skipped because the turn paused at a question, or interrupted) reads "Stopped" (`ChatStrings.ToolStopped`), with no red dot and no
-  bracketed text, live and when the session is reopened; a notebook edit says only "Stopped".
+  skipped because the turn paused at a question, or interrupted), or that the user interrupted while it ran, reads "Stopped"
+  (`ChatStrings.ToolStopped`), with no red dot and none of the claude's text, live and when the session is reopened. An Edit, a
+  Write or a notebook edit says only "Stopped", with no line count: one interrupted while it ran may have done part of its work.
 - **A screenshot of Claude in Chrome** (the `computer` action) shows as a thumbnail, which opens the image preview, only
   when the result's `content` carries an image block; a relay that forwards only text shows "Action completed". The
   fields of the Chrome input that the rows read come from the tool's schema, not from a recording.

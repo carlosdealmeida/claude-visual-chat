@@ -3,6 +3,28 @@
 All notable changes to this project are written here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.15.0] - Unreleased
+
+### Added
+
+- Two recordings that the sample plays: `question-noted`, an answer with a note beside it, and `stopped-while-running`, a
+  command interrupted while it ran.
+
+### Changed
+
+- **A tool call interrupted while it ran reads "Stopped"** (`ToolStatus.Stopped`), with no red dot, live and when the session
+  is reopened. It was `ToolStatus.Rejected` and looked like a refusal: the claude sends it as one, and only a sentence in
+  its text says that it ran. A call in this state may have done part of its work.
+- **Needs ClaudeCliProtocol 0.4.0.**
+
+### Fixed
+
+- **The "Questions" row no longer takes a note for part of the answer.** A note with quotes, written beside an answer in
+  another app, ended up in it, and the chosen option showed as a typed text. A newer claude says which piece of the
+  text is the answer (seen in 2.1.353, not in 2.1.337); with an older one, such a note still ends up in the answer.
+- **A stopped Edit, MultiEdit or Write says only "Stopped"**, with no "Added 2 lines" or "12 lines" for a change that may not
+  have been made. The box still shows what the call was going to write.
+
 ## [0.14.0] - 2026-12-21
 
 ### Added
