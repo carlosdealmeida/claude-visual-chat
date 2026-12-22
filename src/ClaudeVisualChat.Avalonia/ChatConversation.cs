@@ -2272,7 +2272,7 @@ public sealed class ChatConversation : ChatObservableObject
     private static ToolStatus ResultStatus(UserBlock e, ToolResultBlock result)
     {
         // interrupted while it ran: the claude sends it with everything a refusal has, and only the text corrects it
-        if (ToolErrorText.WasStoppedWhileRunning(result.Text)) return ToolStatus.Stopped;
+        if (result.IsError && ToolErrorText.WasStoppedWhileRunning(result.Text)) return ToolStatus.Stopped;
         if (e.ToolUseResult is { ValueKind: JsonValueKind.String } structured
             && (structured.GetString() ?? "").StartsWith(RejectedResultPrefix, StringComparison.Ordinal))
             return ToolStatus.Rejected;

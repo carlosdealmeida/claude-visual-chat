@@ -14,7 +14,8 @@ All notable changes to this project are written here. The format follows
 
 - **A tool call interrupted while it ran reads "Stopped"** (`ToolStatus.Stopped`), with no red dot, live and when the session
   is reopened. It was `ToolStatus.Rejected` and looked like a refusal: the claude sends it as one, and only a sentence in
-  its text says that it ran. A call in this state may have done part of its work.
+  its text says that it ran (seen in 2.1.353; from a claude that does not write it, the call still reads as refused). A call
+  in this state may have done part of its work.
 - **Needs ClaudeCliProtocol 0.4.0.**
 
 ### Fixed

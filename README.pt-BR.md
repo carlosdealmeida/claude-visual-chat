@@ -619,7 +619,8 @@ if (conversation.CurrentPermission is { Questions: { } asked } request)
 Quando o cartão se foi, a chamada é uma linha da conversa, "Pergunta" ou "Perguntas", com uma linha que diz como
 terminou ("Respondida · 2 perguntas", "Recusada", "A sessão terminou antes da resposta"). A linha abre nas perguntas, com
 as opções escolhidas marcadas e as outras esmaecidas, e "Outra" com o que foi digitado. Uma nota escrita ao lado de uma
-resposta (outro app pode mandar uma) não aparece.
+resposta (outro app pode mandar uma) não aparece; quando o claude não diz qual pedaço é a resposta, uma nota com aspas aparece
+como parte dela.
 
 ## Chamadas de ferramenta
 

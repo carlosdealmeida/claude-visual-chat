@@ -68,6 +68,18 @@ public class ChatConversationTests
     }
 
     [Fact]
+    public void The_words_of_a_stop_in_a_result_that_is_no_error_are_no_stop()
+    {
+        var printed = FixtureFiles.StreamLines("stopped-while-running").Select(l => JsonDocument.Parse(l).RootElement)
+            .Where(l => l.TryGetProperty("tool_result_meta", out _))
+            .Select(l => l.GetProperty("message").GetProperty("content")[0].GetProperty("content").GetString()!).Single();
+        var c = new ChatConversation();
+        c.Apply(new AssistantBlock("m1", null, new ToolUseBlock("t1", "Bash", J("{\"command\":\"cat log.txt\"}"))));
+        c.Apply(new UserBlock(null, new ToolResultBlock("t1", printed, false), null, false, false));
+        Assert.NotEqual(ToolStatus.Stopped, c.Items.OfType<ToolCallItem>().Single().Status);
+    }
+
+    [Fact]
     public void A_refusal_whose_typed_reason_quotes_the_stop_is_still_a_refusal()
     {
         const string reason = "Correction to the text above: this call was stopped while running";

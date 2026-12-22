@@ -57,6 +57,25 @@ public class ChatViewTests
         root.GetVisualDescendants().OfType<ToolCallView>().Single(v => ReferenceEquals(v.DataContext, item));
 
     [AvaloniaTheory]
+    [InlineData("stream")]
+    [InlineData("transcript")]
+    public void A_command_stopped_while_it_ran_says_Stopped_and_none_of_the_claudes_words(string source)
+    {
+        var c = UiHelpers.Recording("stopped-while-running", source);
+        var tool = c.Items.OfType<ToolCallItem>().Single(t => t.Name == "Bash");
+        var (view, window) = Open(c);
+
+        var row = ViewOf(view, tool);
+        var texts = UiHelpers.Texts(row);
+        Assert.Single(texts, view.Strings.ToolStopped);
+        Assert.DoesNotContain(texts, t => t.Contains("doesn't want to proceed") || t.Contains("Correction to the text"));
+        var carrier = row.GetVisualDescendants().OfType<ChatTimelineRow>().First();
+        Assert.Contains("stopped", carrier.Classes);
+        Assert.DoesNotContain("rejected", carrier.Classes);
+        window.Close();
+    }
+
+    [AvaloniaTheory]
     [InlineData("Edit", "{\"file_path\":\"a.cs\",\"old_string\":\"a\",\"new_string\":\"a\\nb\"}", true)]
     [InlineData("MultiEdit", "{\"file_path\":\"a.cs\",\"edits\":[{\"old_string\":\"a\",\"new_string\":\"a\\nb\"}]}", true)]
     [InlineData("Write", "{\"file_path\":\"a.cs\",\"content\":\"a\\nb\"}", false)]

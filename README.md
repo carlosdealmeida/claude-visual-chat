@@ -613,7 +613,7 @@ if (conversation.CurrentPermission is { Questions: { } asked } request)
 When the card is gone, the call is a row of the conversation, "Question" or "Questions", with a line that says how it
 ended ("Answered · 2 questions", "Declined", "Session ended before an answer"). The row opens to the questions, with the
 chosen options marked and the others dimmed, and "Other" with what was typed. A note written beside an answer (another app
-can send one) is not shown.
+can send one) is not shown; from a claude that does not say which piece is the answer, a note with quotes shows as part of it.
 
 ## Tool calls
 
