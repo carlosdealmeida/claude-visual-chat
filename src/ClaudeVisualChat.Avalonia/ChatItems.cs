@@ -308,7 +308,10 @@ public enum ToolStatus
     Succeeded,
     Failed,
     Rejected,
-    /// <summary>The call never ran: the turn stopped before it (a question was open, or the user interrupted).</summary>
+    /// <summary>
+    /// The call did not finish: the turn stopped before it ran (a question was open, or the user interrupted), or the user interrupted
+    /// it while it ran, and then it may have done part of its work.
+    /// </summary>
     Stopped,
 }
 

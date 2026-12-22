@@ -1,5 +1,6 @@
 using System;
 using System.Text.RegularExpressions;
+using ClaudeCliProtocol;
 
 namespace ClaudeVisualChat;
 
@@ -16,6 +17,10 @@ internal static class ToolErrorText
     /// <summary>What comes between the standard sentence and the text the user typed.</summary>
     internal const string RefusalReasonLead = "The user provided the following reason for the rejection: ";
 
+    /// <summary>What the claude writes for a call that was interrupted while it ran: the refusal sentence, then the correction.</summary>
+    private const string StoppedWhileRunning =
+        AskUserQuestion.DeclineMessage + " Correction to the text above: this call was stopped while running";
+
     /// <summary>The most UTF-16 units the text keeps; past this it ends with an ellipsis.</summary>
     internal const int MaxChars = 2000;
 
@@ -24,6 +29,12 @@ internal static class ToolErrorText
     private const string WrapperOpen = "<tool_use_error>";
     private const string WrapperClose = "</tool_use_error>";
     private static readonly Regex AnyTag = new Regex("</?[A-Za-z][^>]*>", RegexOptions.CultureInvariant);
+
+    /// <summary>
+    /// Whether <paramref name="text"/> is the claude's result for a call the user interrupted while it ran. The correction must come
+    /// right after the whole refusal sentence: a reason the user typed comes after <see cref="RefusalReasonLead"/>.
+    /// </summary>
+    internal static bool WasStoppedWhileRunning(string text) => text.StartsWith(StoppedWhileRunning, StringComparison.Ordinal);
 
     /// <summary>
     /// What the user typed when they refused a call, when <paramref name="text"/> is the claude's refusal sentence: the text after

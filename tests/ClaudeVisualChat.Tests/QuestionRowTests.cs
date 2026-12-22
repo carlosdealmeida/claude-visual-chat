@@ -186,6 +186,16 @@ public class QuestionRowTests
     }
 
     [Fact]
+    public void A_question_interrupted_is_still_declined()
+    {
+        // the claude's words for a call stopped while it ran start with the refusal sentence, and the question had no answer
+        var row = QuestionRow.Of(Call(ToolStatus.Stopped, AskUserQuestion.DeclineMessage +
+            " Correction to the text above: this call was stopped while running, not refused before it ran."));
+        Assert.Equal(QuestionState.Declined, row.State);
+        Assert.Null(row.RawText);
+    }
+
+    [Fact]
     public void Unreadable_questions_leave_the_answers_raw()
     {
         var row = QuestionRow.Of(Call(ToolStatus.Succeeded, Answered, "{\"questions\":\"not a list\"}"));

@@ -56,6 +56,29 @@ public class ChatViewTests
     private static ToolCallView ViewOf(Visual root, ToolCallItem item) =>
         root.GetVisualDescendants().OfType<ToolCallView>().Single(v => ReferenceEquals(v.DataContext, item));
 
+    [AvaloniaTheory]
+    [InlineData("Edit", "{\"file_path\":\"a.cs\",\"old_string\":\"a\",\"new_string\":\"a\\nb\"}", true)]
+    [InlineData("MultiEdit", "{\"file_path\":\"a.cs\",\"edits\":[{\"old_string\":\"a\",\"new_string\":\"a\\nb\"}]}", true)]
+    [InlineData("Write", "{\"file_path\":\"a.cs\",\"content\":\"a\\nb\"}", false)]
+    public void A_stopped_edit_says_stopped_and_no_line_count(string name, string input, bool diff)
+    {
+        var c = new ChatConversation();
+        foreach (var id in new[] { "stopped", "done" }) c.Apply(new AssistantBlock("m1", null, new ToolUseBlock(id, name, J(input))));
+        c.Apply(new UserBlock(null, new ToolResultBlock("stopped", "[skipped]", true) { NonExecutionKind = "cancelled" }, null, false, false));
+        c.Apply(new UserBlock(null, new ToolResultBlock("done", "ok", false), null, false, false));
+        var tools = c.Items.OfType<ToolCallItem>().ToList();
+        var (view, window) = Open(c);
+
+        static bool Counts(string text) => text.StartsWith("Added ") || text.StartsWith("Removed ") || text.StartsWith("Modified") || text == "2 lines";
+        var stopped = UiHelpers.Texts(ViewOf(view, tools[0]));
+        Assert.Single(stopped, view.Strings.ToolStopped);
+        Assert.DoesNotContain(stopped, Counts);
+        Assert.Contains(UiHelpers.Texts(ViewOf(view, tools[1])), Counts); // the same call, done, still says it
+        // what it was going to write stays on screen
+        if (diff) Assert.Single(ViewOf(view, tools[0]).GetVisualDescendants().OfType<DiffView>());
+        window.Close();
+    }
+
     private static IBrush? DotFill(Visual root, ToolCallItem item) =>
         ViewOf(root, item).GetVisualDescendants().OfType<Ellipse>().First().Fill;
 

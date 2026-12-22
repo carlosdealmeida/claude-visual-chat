@@ -663,7 +663,7 @@ internal partial class ToolCallView : UserControl
                 else subtitle = strings.ChromeLine(chrome!);
             }
             var opensOutput = CountsOutput(name) && subtitle != null && !string.IsNullOrEmpty(result);
-            // a call that never ran (the turn stopped before it): one quiet word, not the claude's bracketed sentence
+            // a call that never ran, or was interrupted while it did: one quiet word, not the claude's sentence
             if (stopped) Body.Children.Add(Line(strings.ToolStopped, "ClaudeChatSecondary"));
             if (subtitle != null)
                 Body.Children.Add(opensOutput ? OutputLine(item, subtitle, strings) : Line(subtitle, "ClaudeChatSecondary"));
@@ -1502,6 +1502,8 @@ internal partial class ToolCallView : UserControl
         // got no result, did not fail
         var failed = item.Status == ToolStatus.Failed
             || (item.Status == ToolStatus.Rejected && (item.FullResultText ?? item.ResultText) != null);
+        // a stopped edit or write says only that: what its input would change is no account of what it did
+        if (item.Status == ToolStatus.Stopped && item.Name is "Edit" or "MultiEdit" or "Write") return null;
         switch (item.Name)
         {
             case "Edit":

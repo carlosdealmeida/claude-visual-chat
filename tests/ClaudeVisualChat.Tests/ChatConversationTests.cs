@@ -56,6 +56,30 @@ public class ChatConversationTests
         Assert.Equal(ToolStatus.Stopped, tools[3].Status);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_call_stopped_while_it_ran_is_stopped_not_refused(bool history)
+    {
+        var c = history ? Load("stopped-while-running") : Play("stopped-while-running");
+        var tool = All(c.Items).OfType<ToolCallItem>().Single(t => t.Name == "Bash");
+        Assert.Equal(ToolStatus.Stopped, tool.Status);
+        Assert.Null(tool.RejectionReason);
+    }
+
+    [Fact]
+    public void A_refusal_whose_typed_reason_quotes_the_stop_is_still_a_refusal()
+    {
+        const string reason = "Correction to the text above: this call was stopped while running";
+        var c = new ChatConversation();
+        c.Apply(new AssistantBlock("m1", null, new ToolUseBlock("t1", "Bash", J("{\"command\":\"ls\"}"))));
+        c.Apply(new UserBlock(null, new ToolResultBlock("t1", ToolErrorText.RefusalPrefix + " with this tool use. " +
+            ToolErrorText.RefusalReasonLead + reason, true) { NonExecutionKind = "user-rejected" }, null, false, false));
+        var tool = c.Items.OfType<ToolCallItem>().Single();
+        Assert.Equal(ToolStatus.Rejected, tool.Status);
+        Assert.Equal(reason, tool.RejectionReason);
+    }
+
     // ---- helpers ----
 
     private static JsonElement J(string json)
