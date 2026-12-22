@@ -51,6 +51,36 @@ public class QuestionRowTests
             FullResultText = result,
         };
 
+    [Theory]
+    [InlineData("stream")]
+    [InlineData("transcript")]
+    public void A_note_with_quotes_stays_out_of_the_answer(string source)
+    {
+        var c = new ChatConversation();
+        if (source == "stream")
+            foreach (var line in FixtureFiles.StreamLines("question-noted")) c.AppendLine(line);
+        else
+            c.LoadTranscript(FixtureFiles.TranscriptLines("question-noted"));
+
+        var row = QuestionRow.Of(c.Items.OfType<ToolCallItem>().Single(t => t.Name == AskUserQuestion.ToolName));
+
+        Assert.Equal(QuestionState.Answered, row.State);
+        Assert.Equal(new[] { new QuestionAnswer(Database, "PostgreSQL"), new QuestionAnswer(Checks, "Lint") }, row.Answers);
+        Assert.Null(row.RawText);
+    }
+
+    [Fact]
+    public void Parts_of_another_text_are_not_used()
+    {
+        var call = Call(ToolStatus.Succeeded, Answered);
+        call.ResultParts = new[] { new ResultPart("wording", 5) };
+
+        var row = QuestionRow.Of(call);
+
+        Assert.Equal(QuestionState.Answered, row.State);
+        Assert.Equal(new[] { new QuestionAnswer(Database, "PostgreSQL"), new QuestionAnswer(Checks, "Lint, Unit tests") }, row.Answers);
+    }
+
     [Fact]
     public void The_states_of_a_question_call()
     {

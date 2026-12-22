@@ -38,7 +38,7 @@ internal static class QuestionRow
     /// <summary>
     /// The row of the call. In this order: a history that ended with the call open; a call still running (declined on the card too: its
     /// result is on its way); one the card declined, whatever its result says; then its result (the whole one, <see cref="ToolCallItem.FullResultText"/>, else <see cref="ToolCallItem.ResultText"/>). A success is
-    /// "Answered" with the answers its text holds (a text that is none of the standard ones shows raw under the list, and one whose
+    /// "Answered" with the answers its text holds, told from a note by the parts of the result when the claude sent them (a text that is none of the standard ones shows raw under the list, and one whose
     /// answers cannot be read shows raw in its place), unless it says the user did not answer. An error or a refusal is "Declined"
     /// when it starts with the refusal sentence, else "No answer", with its text raw under the list when it has one.
     /// </summary>
@@ -53,7 +53,7 @@ internal static class QuestionRow
         var text = item.FullResultText ?? item.ResultText;
         if (item.Status == ToolStatus.Succeeded)
         {
-            var result = AskUserQuestion.ReadResult(text, questions);
+            var result = AskUserQuestion.ReadResult(text, questions, item.ResultParts);
             switch (result.Outcome)
             {
                 case QuestionOutcome.AnsweredWithOptions:

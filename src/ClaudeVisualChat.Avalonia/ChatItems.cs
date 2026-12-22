@@ -388,6 +388,12 @@ public sealed class ToolCallItem : ChatItem
         internal set => SetField(ref _fullResultText, value);
     }
 
+    /// <summary>
+    /// What the claude's text of the result is made of, piece by piece; empty when it did not say. The lengths count the text as it
+    /// came, so they fit <see cref="FullResultText"/> only when nothing was cut or changed there.
+    /// </summary>
+    internal IReadOnlyList<ResultPart> ResultParts { get; set; } = Array.Empty<ResultPart>();
+
     /// <summary>The images the result carried (a screenshot of Claude in Chrome); null when it came with none or has not arrived.</summary>
     public IReadOnlyList<ChatImage>? ResultImages
     {

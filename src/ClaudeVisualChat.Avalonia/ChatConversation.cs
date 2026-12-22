@@ -2219,6 +2219,7 @@ public sealed class ChatConversation : ChatObservableObject
         if (FindAgent(result.ToolUseId) is { } agent) OnAgentResult(agent, e, result);
         if (!_tools.TryGetValue(result.ToolUseId, out var tool)) return;
         var cut = ToolPresentation.Truncate(result.Text, ToolPresentation.OutputLines);
+        tool.ResultParts = result.Parts; // before the text, which tells the row to read both
         tool.ResultText = cut.Text;
         tool.HiddenResultLines = cut.HiddenLines;
         tool.FullResultText = KeptResult(tool.Name, result.Text);

@@ -115,6 +115,21 @@ public class QuestionReviewTests
     [AvaloniaTheory]
     [InlineData("stream")]
     [InlineData("transcript")]
+    public void An_answer_with_a_note_marks_its_option(string source)
+    {
+        var c = UiHelpers.Recording("question-noted", source);
+        var (view, window) = Open(c);
+        var row = RowOf(view, Question(c));
+
+        var options = Options(row);
+        Assert.Equal(new[] { "PostgreSQL", "Lint" }, options.Where(o => o.Value.IsChecked == true).Select(o => o.Key));
+        Assert.DoesNotContain("Other", options.Keys); // the note is no typed answer
+        window.Close();
+    }
+
+    [AvaloniaTheory]
+    [InlineData("stream")]
+    [InlineData("transcript")]
     public void The_typed_answer_shows_under_other(string source)
     {
         var c = UiHelpers.Recording("question-typed", source);
