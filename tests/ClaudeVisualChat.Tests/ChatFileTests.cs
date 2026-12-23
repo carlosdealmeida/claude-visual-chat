@@ -173,7 +173,7 @@ public sealed class ChatFileTests : IDisposable
         file.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
 
         file.Progress = 0.42;
-        file.RemotePath = "/home/demo/.claude-ops/conversas/anexos/c1/notes.txt";
+        file.RemotePath = "/home/demo/.chat-host/attachments/c1/notes.txt";
 
         Assert.Equal(new[] { nameof(ChatFile.Progress), nameof(ChatFile.RemotePath) }, changed);
     }
@@ -352,7 +352,7 @@ public sealed class ChatFileTests : IDisposable
     public void Historico_com_linha_marcadora_mostra_o_chip()
     {
         var c = new ChatConversation();
-        var text = "summarize it\n\n" + AttachedFileLine.Format(@"C:\Users\demo\.claude-ops\conversas\anexos\c1\server.log");
+        var text = "summarize it\n\n" + AttachedFileLine.Format(@"C:\Users\demo\.chat-host\attachments\c1\server.log");
 
         c.LoadTranscript(new[] { TranscriptUserLine(text) });
 
@@ -362,7 +362,7 @@ public sealed class ChatFileTests : IDisposable
         Assert.Equal("server.log", file.Name);
         Assert.Equal(ChatFileKind.Text, file.Kind);
         Assert.Equal(-1, file.Size);
-        Assert.Equal(@"C:\Users\demo\.claude-ops\conversas\anexos\c1\server.log", file.RemotePath);
+        Assert.Equal(@"C:\Users\demo\.chat-host\attachments\c1\server.log", file.RemotePath);
         Assert.Null(file.LocalPath);
         Assert.Null(file.Progress);
     }
